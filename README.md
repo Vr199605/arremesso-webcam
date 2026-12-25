@@ -10,6 +10,7 @@ Jogo de basquete 3D controlado pela webcam, em um único arquivo HTML (Three.js 
 Não há treino: a força se ajusta a cada arremesso.
 
 ## Recursos
+- Torneio mata-mata de 2 a 8 jogadores, com chaveamento, morte súbita, pódio e narrador
 - Quadra livre com movimentação, quique, bandeja e câmera em 1ª ou 3ª pessoa
 - Modos: clássico, bola de 3, contra o relógio e sequência (cestas seguidas valem dobro)
 - Disputa a dois

@@ -72,6 +72,14 @@ button{box-shadow:0 4px 14px #0006}
 @keyframes subir{0%{transform:translateY(24px);opacity:.2}30%{opacity:1}75%,100%{transform:translateY(-28px);opacity:0}}
 @keyframes segurar{0%,100%{transform:scale(1)}45%,65%{transform:scale(.72)}}
 @media(max-width:600px){#status{top:112px}#placar b{font-size:26px}#bolinhas{gap:3px}#bolinhas i{width:9px}#cam{width:34vw;bottom:175px}#aviso{bottom:calc(34vw*.75 + 182px)}}
+#cfgTorneio{display:none}#nomes{width:100%;max-width:320px;font:inherit;border-radius:8px;border:0;padding:10px;background:#1e293b;color:#fff}
+#chave{position:fixed;inset:0;background:#0b0f1ef0;display:none;justify-content:center;text-align:center;padding:16px;overflow:auto;z-index:5}
+#chave>div{margin:auto;max-width:100%}
+#rodadas{display:flex;gap:10px;overflow-x:auto;justify-content:safe center;margin:14px 0;text-align:left}
+#rodadas section{display:flex;flex-direction:column;justify-content:space-around;gap:8px;min-width:120px}
+#rodadas h3{font-size:12px;color:#94a3b8;text-align:center;text-transform:uppercase}
+.duelo{background:#1e293b;border-radius:8px;padding:6px 8px;border:2px solid transparent}.duelo.agora{border-color:#fbbf24}
+.duelo div{display:flex;justify-content:space-between;gap:10px}.duelo .venceu{color:#a3e635;font-weight:800}
 </style>
 </head>
 <body>
@@ -94,13 +102,18 @@ button{box-shadow:0 4px 14px #0006}
   <h1>🏀 Arremesso no Terraço</h1>
   <p>Acerte o máximo de cestas. Na webcam, fique a uns 2 metros, com boa luz.</p>
   <div class="opc">
-    <select id="modo"><option value="livre">Quadra livre (2 e 3 pontos)</option><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
+    <select id="modo"><option value="torneio">🏆 Torneio mata-mata</option><option value="livre">Quadra livre (2 e 3 pontos)</option><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
     <select id="vista"><option value="3">3ª pessoa</option><option value="1">1ª pessoa</option></select>
     <select id="jogadores"><option value="1">1 jogador</option><option value="2">Disputa a dois</option></select>
+  </div>
+  <div id="cfgTorneio">
+    <textarea id="nomes" rows="4" placeholder="Um nome por linha (2 a 8 jogadores)"></textarea>
+    <div class="opc"><select id="porDuelo"><option value="1">1 arremesso por duelo</option><option value="3" selected>3 arremessos por duelo</option><option value="5">5 arremessos por duelo</option></select></div>
   </div>
   <details id="opcoes"><summary>⚙️ Ajustes</summary><div class="opc">
     <label>Braço (webcam) <select id="mao"><option value="a">Automático</option><option value="d">Destro</option><option value="e">Canhoto</option></select></label>
     <label>Arremesso no toque <select id="toque"><option value="medidor">Segurar e soltar</option><option value="deslizar">Deslizar para cima</option></select></label>
+    <label><input id="narrador" type="checkbox" checked> Narrador</label>
     <label>Ajuda na mira <input id="ajuda" type="range" min="0" max="90" value="65"></label>
   </div></details>
   <button id="bCam">Jogar com a webcam</button>
@@ -108,6 +121,7 @@ button{box-shadow:0 4px 14px #0006}
   <p id="erro" style="color:#fda4af"></p>
 </div></div>
 
+<div id="chave"><div><h1 id="chaveTitulo"></h1><p id="chaveTexto"></p><div id="rodadas"></div><button id="vez"></button><button id="sairTorneio" class="sec">Menu</button></div></div>
 <div id="fim"><div><h1 id="fimTitulo"></h1><p id="fimTexto"></p><p>Recordes deste modo (neste aparelho)</p><ol id="ranking"></ol><button id="denovo">Jogar de novo</button><button id="replayFim" class="sec">Rever última cesta</button><button id="menu" class="sec">Menu</button></div></div>
 
 <script type="importmap">
@@ -296,7 +310,7 @@ function mover(dt){
   let x=(teclas.KeyD||teclas.ArrowRight?1:0)-(teclas.KeyA||teclas.ArrowLeft?1:0)+joy.x+corpo.x;
   let y=(teclas.KeyW||teclas.ArrowUp?1:0)-(teclas.KeyS||teclas.ArrowDown?1:0)+joy.y+corpo.z;
   let f=Math.min(1,Math.hypot(x,y));
-  if(!modo||etapa==='menu'||etapa==='fim'||replay||f<.12)f=0;
+  if(!modo||etapa==='menu'||etapa==='fim'||etapa==='chave'||replay||f<.12)f=0;
   const corre=teclas.ShiftLeft||teclas.ShiftRight||Math.hypot(joy.x,joy.y)>.95||Math.hypot(corpo.x,corpo.z)>.95;
   eu.vel=f*(corre?5.6:2.8);
   if(f){const n=Math.hypot(x,y);x/=n;y/=n;
@@ -399,7 +413,7 @@ function chiado(dur,freq,vol){if(!audio)return;const n=audio.sampleRate*dur|0,bu
   const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=.8;g.gain.value=vol;src.connect(f).connect(g).connect(audio.destination);src.start();}
 
 /* ---------- jogo ---------- */
-const MODOS={livre:{nome:'Quadra livre',tiros:10,z:6,vale:0},classico:{nome:'Clássico',tiros:5,z:4.2,vale:1},tres:{nome:'Bola de 3',tiros:5,z:6.75,vale:3},
+const MODOS={torneio:{nome:'Mata-mata',tiros:3,z:5,vale:0},livre:{nome:'Quadra livre',tiros:10,z:6,vale:0},classico:{nome:'Clássico',tiros:5,z:4.2,vale:1},tres:{nome:'Bola de 3',tiros:5,z:6.75,vale:3},
   relogio:{nome:'Contra o relógio',tiros:Infinity,tempo:60,z:4.2,vale:1},sequencia:{nome:'Sequência',tiros:10,z:4.2,vale:1,dobra:true}};
 let modo=null,regra=MODOS.classico,etapa='menu',jogador=0,nJog=1,placares=[],tentativas=[],pontos=0,seguidas=0,limite=0;
 let voando=false,tempoVoo=0,pontuou=false,tocouAro=false,tempoRede=0,msgTimer,retorno='',gravando=[],ultimaCesta=null,replay=null;
@@ -420,7 +434,7 @@ function mostrarTuto(){
   clearTimeout(fimTuto);fimTuto=setTimeout(esconderTuto,10000);
 }
 function atualizarPlacar(){
-  $('quem').textContent=nJog>1?`JOGADOR ${jogador+1}`:'PLACAR';$('pts').textContent=pontos;
+  $('quem').textContent=torneio?torneio.nomes[atual()]:nJog>1?`JOGADOR ${jogador+1}`:'PLACAR';$('pts').textContent=pontos;
   let t='pts';
   if(regra.tempo&&etapa==='jogo')t=`pts · ${Math.max(0,Math.ceil((limite-performance.now())/1000))} s`;
   else if(regra.dobra&&seguidas>0)t=`pts · ${seguidas} seguidas`;
@@ -432,11 +446,11 @@ function atualizarPlacar(){
 function bolaNaMao(){voando=false;fase=0;bola.position.copy(posBola(.32,1.3));vel.set(0,0,0);}
 function botao(texto){const b=$('tiro');b.style.display=texto?'block':'none';if(texto)b.textContent=texto;}
 
-function novoJogo(){placares=[];jogador=0;ultimaCesta=null;$('rever').style.display='none';prepararTurno();}
+function novoJogo(){torneio=null;if($('modo').value==='torneio')return criarTorneio();placares=[];jogador=0;ultimaCesta=null;$('rever').style.display='none';prepararTurno();}
 function prepararTurno(){
-  regra=MODOS[$('modo').value];nJog=+$('jogadores').value;eu.x=0;eu.z=regra.z;eu.vel=0;olharAro();neutro=parado=null;corpo.x=corpo.z=0;redimensionar();enquadrar(1);
+  regra=MODOS[$('modo').value];nJog=torneio?1:+$('jogadores').value;if(torneio)MODOS.torneio.tiros=torneio.morte?1:torneio.tiros;eu.x=0;eu.z=regra.z;eu.vel=0;olharAro();neutro=parado=null;corpo.x=corpo.z=0;redimensionar();enquadrar(1);
   $('fim').style.display='none';tentativas=[];pontos=0;seguidas=0;bolaNaMao();
-  calib={n:0,forca:5,lateral:0};braco.largura=0;braco.hist=[];braco.fase='esperando';braco.lado=null;
+  calib={n:0,forca:5,lateral:0};if(torneio){const q=atual();calib=torneio.calib[q]??=calib;}braco.largura=0;braco.hist=[];braco.fase='esperando';braco.lado=null;
   if(modo==='camera'){etapa='aguardando';botao('');avisar(`${nJog>1?`Jogador ${jogador+1}: a`:'A'}pareça na câmera`,0);atualizarPlacar();}
   else iniciarRodada();
 }
@@ -446,6 +460,7 @@ function iniciarRodada(){
   avisar(`${nJog>1?`Jogador ${jogador+1}: `:''}${regra.nome}. Valendo!`);atualizarPlacar();
 }
 function fimDoTurno(){
+  if(torneio)return fimTurnoTorneio();
   placares[jogador]=pontos;bolaNaMao();
   if(jogador+1<nJog){etapa='troca';jogador++;botao(`Vez do jogador ${jogador+1}: tocar para começar`);avisar(`Jogador 1 fez ${placares[0]} pts`,0);return;}
   etapa='fim';botao('');avisar('',1);
@@ -462,6 +477,87 @@ function fimDoTurno(){
 let fimForca;
 function mostrarForca(f){if(!modo)return;$('forca').style.display='block';$('forca').lastElementChild.style.width=clamp(50+(f-1)*71,3,100)+'%';
   clearTimeout(fimForca);fimForca=setTimeout(()=>{if(carregando===null)$('forca').style.display='none';},2200);}
+
+const sorteia=l=>l[Math.random()*l.length|0];
+function fala(texto){
+  if(!$('narrador').checked||!window.speechSynthesis)return;
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(texto);u.lang='pt-BR';u.rate=1.1;u.pitch=1.05;
+  const voz=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-').startsWith('pt-BR'));if(voz)u.voice=voz;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- torneio mata-mata ---------- */
+let torneio=null,esperaChave;
+const duelo=()=>torneio.rodadas[torneio.r][torneio.i];
+const atual=()=>duelo().j[torneio.lado];
+function lerNomes(){
+  const vistos={};
+  return $('nomes').value.split(/[\n,;]+/).map(n=>n.trim().slice(0,14)).filter(Boolean).slice(0,8).map(n=>{const k=n.toLowerCase();vistos[k]=(vistos[k]||0)+1;return vistos[k]>1?`${n} ${vistos[k]}`:n;});
+}
+function criarTorneio(){
+  const nomes=lerNomes(), ordem=nomes.map((_,i)=>i).sort(()=>Math.random()-.5);
+  let vagas=2;while(vagas<nomes.length)vagas*=2;
+  const folgas=vagas-nomes.length, rodada=[];
+  for(let i=0;i<folgas;i++){const a=ordem.shift();rodada.push({j:[a,null],p:[0,0],v:a});}
+  while(ordem.length){rodada.push({j:[ordem.shift(),ordem.shift()],p:[0,0],v:null});}
+  torneio={nomes,rodadas:[rodada],r:0,i:folgas,lado:0,morte:false,tiros:+$('porDuelo').value,calib:{},campeao:null};
+  etapa='chave';mostrarChave('Os duelos foram sorteados.');
+  fala('Começou o torneio! '+anuncio());
+}
+const anuncio=()=>`${torneio.nomes[duelo().j[0]]} contra ${torneio.nomes[duelo().j[1]]}.`;
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function nomeRodada(qtd){return qtd===1?'Final':qtd===2?'Semifinal':'Quartas';}
+function mostrarChave(texto){
+  const t=torneio, fimT=t.campeao!==null;
+  const primeira=t.rodadas[0].length;
+  let html='';
+  for(let r=0,q=primeira;q>=1;r++,q/=2){
+    html+=`<section><h3>${nomeRodada(q)}</h3>`;
+    for(let i=0;i<q;i++){const d=t.rodadas[r]?.[i];
+      const linha=l=>{const id=d?.j[l];const nome=id===undefined?'a definir':id===null?'folga':esc(t.nomes[id]);
+        return `<div class="${d&&d.v!==null&&d.v===id?'venceu':''}"><span>${nome}</span><b>${d&&d.j[1]!==null?d.p[l]:''}</b></div>`;};
+      html+=`<div class="duelo ${!fimT&&r===t.r&&i===t.i?'agora':''}">${linha(0)}${linha(1)}</div>`;}
+    html+='</section>';
+  }
+  $('rodadas').innerHTML=html;
+  if(fimT){
+    const final=t.rodadas.at(-1)[0], vice=final.j.find(j=>j!==final.v);
+    const terceiros=(t.rodadas.at(-2)||[]).map(d=>d.j.find(j=>j!==d.v)).filter(j=>j!==null&&j!==undefined);
+    $('chaveTitulo').textContent=`🏆 Título de ${t.nomes[t.campeao]}!`;
+    $('chaveTexto').textContent=`🥈 ${t.nomes[vice]}`+(terceiros.length?` · 🥉 ${terceiros.map(j=>t.nomes[j]).join(' e ')}`:'');
+    $('vez').textContent='Novo torneio';
+  }else{
+    $('chaveTitulo').textContent=t.morte?'⚡ Morte súbita':nomeRodada(t.rodadas[t.r].length);
+    $('chaveTexto').textContent=texto;
+    $('vez').textContent=`Vez de ${t.nomes[atual()]}`;
+  }
+  botao('');alerta('');$('rever').style.display='none';$('acoes').style.display=$('joy').style.display=$('forca').style.display='none';avisar('',1);
+  $('chave').style.display='flex';
+}
+function fimTurnoTorneio(){
+  const t=torneio,d=duelo();d.p[t.lado]+=pontos;etapa='chave';bolaNaMao();
+  const feito=`${t.nomes[atual()]} fez ${pontos} ${pontos===1?'ponto':'pontos'}.`;
+  let texto=feito, narrar=feito;
+  if(t.lado===0){t.lado=1;narrar+=` Agora é ${t.nomes[atual()]}.`;}
+  else if(d.p[0]===d.p[1]){t.lado=0;t.morte=true;texto=`Empate em ${d.p[0]}! Um arremesso para cada até desempatar.`;narrar='Empate! Morte súbita!';}
+  else{
+    d.v=d.j[d.p[0]>d.p[1]?0:1];t.lado=0;t.morte=false;t.i++;
+    texto=narrar=`${t.nomes[d.v]} venceu o duelo!`;
+    const rodada=t.rodadas[t.r];
+    if(t.i>=rodada.length){
+      if(rodada.length===1){t.campeao=d.v;narrar=`E o título é de ${t.nomes[d.v]}!`;}
+      else{const prox=[];for(let k=0;k<rodada.length;k+=2)prox.push({j:[rodada[k].v,rodada[k+1].v],p:[0,0],v:null});t.rodadas.push(prox);t.r++;t.i=0;}
+    }
+    if(t.campeao===null){texto+=` Próximo: ${anuncio()}`;narrar+=` Próximo duelo: ${anuncio()}`;}
+  }
+  esperaChave=setTimeout(()=>{fala(narrar);if(t.campeao!==null)chiado(2.5,900,.5);mostrarChave(texto);},1300);
+}
+function proximaVez(){
+  if(!torneio)return;
+  if(torneio.campeao!==null)return sair();
+  $('chave').style.display='none';$('acoes').style.display='flex';$('joy').style.display=modo==='teclado'?'block':'none';
+  prepararTurno();fala(`Vez de ${torneio.nomes[atual()]}!`);
+}
 
 /* diz o que corrigir, olhando onde a bola cruzaria a altura do aro */
 function analisar(origem){
@@ -506,6 +602,7 @@ function passoBandeja(){
 }
 
 function terminarTentativa(){
+  if(!pontuou&&Math.random()<.6)fala(sorteia(['Errou!','Na trave!','Quase!','Essa não caiu.']));
   if(!pontuou)avisar(retorno,1500);
   tentativas.push(pontuou);
   if(pontuou){seguidas++;pontos+=valor*(regra.dobra&&seguidas>1?2:1);ultimaCesta=gravando;if(!regra.tempo)$('rever').style.display='block';}
@@ -538,7 +635,7 @@ function fisica(dt){
   // tabela
   prox.set(clamp(p.x,-TAB.w/2,TAB.w/2),clamp(p.y,TAB.y0,TAB.y1),TAB.z);colidir(prox,R,.6);
   if(!pontuou&&antes>=ARO.y&&p.y<ARO.y&&Math.hypot(p.x,p.z)<RAIO-.04){
-    pontuou=true;tempoRede=.6;vel.x*=.3;vel.z*=.3;avisar(Math.hypot(eu.x,eu.z)<1.9?'BANDEJA! 💪':valor===3?'DE TRÊS! 🎯':tocouAro?'CESTA!':'NA LATA! 🔥');explodir();chiado(.45,3200,.5);chiado(1.3,900,tocouAro?.25:.45);navigator.vibrate?.([40,40,80]);
+    pontuou=true;tempoRede=.6;vel.x*=.3;vel.z*=.3;avisar(Math.hypot(eu.x,eu.z)<1.9?'BANDEJA! 💪':valor===3?'DE TRÊS! 🎯':tocouAro?'CESTA!':'NA LATA! 🔥');explodir();fala(sorteia(valor===3?['De três!','Que bomba de longe!']:tocouAro?['Cesta!','Caiu!','É ponto!']:['Na lata!','Que arremesso lindo!','Só rede!']));chiado(.45,3200,.5);chiado(1.3,900,tocouAro?.25:.45);navigator.vibrate?.([40,40,80]);
     [523,659,784].forEach((f,i)=>som(f,.3,'sine',.2,i*.09));
   }
   if(p.y<R){p.y=R;if(vel.y<-1){som(110,.18,'sine',.35);vel.y*=-.65;vel.x*=.8;vel.z*=.8;if(tempoVoo>.3)tempoVoo=Math.max(tempoVoo,3.2);}}
@@ -562,7 +659,7 @@ function soltarCarga(e){
   if(verde)avisar('PERFEITO!',700);
 }
 function cancelarCarga(){if(carregando!==null){carregando=null;$('forca').style.display='none';}}
-addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)comecarCarga();}
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)comecarCarga();}
   if(e.key.toLowerCase()==='i')$('debug').style.display=$('debug').style.display==='block'?'none':'block';});
 addEventListener('keyup',e=>{if(e.code==='Space')soltarCarga();});
 $('tiro').addEventListener('pointerdown',comecarCarga);
@@ -769,8 +866,9 @@ function soltar(){
 /* ---------- início e laço ---------- */
 function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';vista=+$('vista').value;$('acoes').style.display='flex';$('status').style.display=m==='camera'?'block':'none';$('joy').style.display=m==='teclado'?'block':'none';document.activeElement?.blur();$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
   $('status').textContent=m==='teclado'?'👆 Deslize para cima para arremessar':'Iniciando';$('forca').style.display='none';audio.resume();novoJogo();manterTela();}
-$('bTec').onclick=()=>abrir('teclado');
+$('bTec').onclick=()=>{if(nomesOk())abrir('teclado');};
 $('bCam').onclick=async()=>{
+  if(!nomesOk())return;fala(' '); // libera a voz no toque do usuário
   $('bCam').disabled=true;$('erro').textContent='Permita o uso da câmera...';
   try{if(!video||!pose)await iniciarCamera();$('erro').textContent='';$('bCam').disabled=false;$('cam').style.display='block';abrir('camera');}
   catch(e){console.error(e);video?.srcObject?.getTracks().forEach(t=>t.stop());video=null;$('bCam').disabled=false;
@@ -778,9 +876,19 @@ $('bCam').onclick=async()=>{
 };
 $('denovo').onclick=novoJogo;
 $('rever').onclick=$('replayFim').onclick=rever;
+$('vez').onclick=proximaVez;$('sairTorneio').onclick=()=>sair();
+const ajustarMenu=()=>{const t=$('modo').value==='torneio';$('cfgTorneio').style.display=t?'block':'none';$('jogadores').style.display=t?'none':'';};
+$('modo').onchange=ajustarMenu;ajustarMenu();
+try{$('nomes').value=localStorage.getItem('arremesso-nomes')||'';}catch{}
+function nomesOk(){
+  if($('modo').value!=='torneio')return true;
+  if(lerNomes().length<2){$('erro').textContent='Escreva pelo menos 2 nomes, um por linha.';return false;}
+  try{localStorage.setItem('arremesso-nomes',$('nomes').value);}catch{}
+  $('erro').textContent='';return true;
+}
 function voltarMenu(){
   if(etapa==='menu')return;
-  gesto=null;bandeja=null;esconderTuto();$('status').style.display='none';soltarTudo();corpo.x=corpo.z=0;$('acoes').style.display=$('joy').style.display='none';
+  gesto=null;bandeja=null;torneio=null;clearTimeout(esperaChave);$('chave').style.display='none';window.speechSynthesis?.cancel();esconderTuto();$('status').style.display='none';soltarTudo();corpo.x=corpo.z=0;$('acoes').style.display=$('joy').style.display='none';
   etapa='menu';modo=null;voando=false;replay=null;carregando=null;clearTimeout(fimForca);avisar('',1);botao('');alerta('');bolaNaMao();
   for(const id of ['fim','cam','forca','rever','voltar'])$(id).style.display='none';
   video?.srcObject?.getTracks().forEach(t=>t.stop());video=null; // desliga a câmera no menu
