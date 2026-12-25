@@ -39,6 +39,8 @@ button.sec{background:#334155;color:#fff}
 .opc{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
 .opc select{background:#334155;color:#fff}
 @media(max-width:600px){
+body:has(#joy[style*="block"]) #status{display:none}
+#bolinhas{gap:3px}#bolinhas i{width:9px}
 #opcoes{font-size:11px;padding:8px}#opcoes select{padding:4px 6px}#opcoes input{width:80px}
 #status{top:104px;bottom:auto;right:12px;font-size:12px}
 #rever{bottom:auto;top:150px}
@@ -55,6 +57,10 @@ button.sec{background:#334155;color:#fff}
 button{box-shadow:0 4px 14px #0006}
 #voltar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;margin:0;padding:8px 14px;z-index:2}
 @media(max-width:600px){#voltar{top:150px;left:12px;transform:none}}
+#acoes{position:fixed;right:12px;top:45%;display:none;flex-direction:column;gap:8px;z-index:2}
+#acoes button{margin:0;padding:10px 12px}#bQuicar.on{background:#f97316}
+#joy{position:fixed;left:22px;bottom:30px;width:128px;height:128px;border-radius:50%;background:#ffffff1f;border:2px solid #ffffff55;display:none;touch-action:none;z-index:3}
+#joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#ffffffcc}
 </style>
 </head>
 <body>
@@ -67,6 +73,8 @@ button{box-shadow:0 4px 14px #0006}
 <canvas id="cam" width="640" height="480"></canvas>
 <div class="cx" id="status">Aguardando</div>
 <div id="msg"></div>
+<div id="acoes"><button id="bVista" class="sec">👁 Câmera</button><button id="bQuicar" class="sec">🏀 Quicar</button></div>
+<div id="joy"><i></i></div>
 <button id="voltar" class="sec" title="Voltar ao menu (Esc)">☰ Menu</button>
 <div id="aviso"></div>
 <button id="rever" class="sec">⏪ Rever última cesta</button>
@@ -76,10 +84,11 @@ button{box-shadow:0 4px 14px #0006}
 <div id="inicio"><div>
   <h1>🏀 Arremesso no Terraço</h1>
   <p>Fique a uns 2 metros da câmera, de frente, com boa luz, aparecendo da cintura até acima da cabeça com o braço levantado.</p>
-  <p>Na webcam, levante a mão rápido acima do ombro e abaixe para pegar outra bola. No toque, deslize para cima.</p>
+  <p>Na webcam, levante a mão rápido acima do ombro e abaixe para pegar outra bola. No toque, deslize para cima e use o controle redondo para andar (até o fim = correr). No computador: WASD ou setas, Shift corre, Q quica, V troca a câmera. Na webcam: dê passos para os lados ou chegue mais perto para avançar.</p>
   <p>Com a webcam não tem treino: apareceu na câmera, já pode arremessar.</p>
   <div class="opc">
-    <select id="modo"><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
+    <select id="modo"><option value="livre">Quadra livre (2 e 3 pontos)</option><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
+    <select id="vista"><option value="3">3ª pessoa</option><option value="1">1ª pessoa</option></select>
     <select id="jogadores"><option value="1">1 jogador</option><option value="2">Disputa a dois</option></select>
   </div>
   <button id="bCam">Jogar com a webcam</button>
@@ -183,6 +192,67 @@ const couro=textura(1024,512,(g,W,H)=>{g.fillStyle='#d9651c';g.fillRect(0,0,W,H)
   for(const c of [256,768]){g.beginPath();for(let y=0;y<=H;y+=8){const x=c+Math.cos(y/H*Math.PI*2)*105;y?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}});
 const bola=malha(new THREE.SphereGeometry(R,32,24),std(0xffffff,.62,0,{map:couro,bumpMap:couro,bumpScale:1.5}),0,0,0,true);
 
+/* ---------- jogador ---------- */
+const eu={x:0,z:4.2,fx:0,fz:-1,passo:0,vel:0,pulo:0};
+let vista=3,quicar=false,drible=0,fase=0,corpo={x:0,z:0},neutro=null,parado=null,valor=2;
+const jogadorObj=new THREE.Group();cena.add(jogadorObj);
+const pele=std(0xc98a62,.7),camisa=std(0xf5f5f5,.6),short=std(0x1e3a8a,.6),tenis=std(0xef4444,.4),cabelo=std(0x1b120c,.9);
+function peca(pai,geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;pai.add(m);return m;}
+function membro(x,y,comp,raio,mat,pe){const g=new THREE.Group();g.position.set(x,y,0);jogadorObj.add(g);
+  peca(g,new THREE.CapsuleGeometry(raio,comp-raio*2,4,10),mat,0,-comp/2,0);if(pe)peca(g,new THREE.BoxGeometry(.15,.1,.28),tenis,0,-comp,-.06);return g;}
+const pernaE=membro(-.13,.9,.85,.085,pele,true),pernaD=membro(.13,.9,.85,.085,pele,true);
+const bracoE=membro(-.31,1.52,.66,.062,pele),bracoD=membro(.31,1.52,.66,.062,pele);
+peca(jogadorObj,new THREE.CapsuleGeometry(.23,.36,6,14),camisa,0,1.28,0).scale.z=.65;
+peca(jogadorObj,new THREE.CylinderGeometry(.21,.23,.34,14),short,0,.9,0).scale.z=.7;
+peca(jogadorObj,new THREE.SphereGeometry(.15,18,14),pele,0,1.8,0);
+peca(jogadorObj,new THREE.SphereGeometry(.158,18,10,0,7,0,1.7),cabelo,0,1.82,.015);
+
+/* posição da bola em relação ao jogador: lado (direita +), altura e distância à frente */
+const tmp=new THREE.Vector3();
+const posBola=(lado,alt,frente=.32)=>tmp.set(eu.x-eu.fz*lado+eu.fx*frente,alt,eu.z+eu.fx*lado+eu.fz*frente);
+function olharAro(){const d=Math.hypot(eu.x,eu.z)||1;eu.fx=-eu.x/d;eu.fz=-eu.z/d;}
+
+const teclas={},joy={x:0,y:0};
+function mover(dt){
+  let x=(teclas.KeyD||teclas.ArrowRight?1:0)-(teclas.KeyA||teclas.ArrowLeft?1:0)+joy.x+corpo.x;
+  let y=(teclas.KeyW||teclas.ArrowUp?1:0)-(teclas.KeyS||teclas.ArrowDown?1:0)+joy.y+corpo.z;
+  let f=Math.min(1,Math.hypot(x,y));
+  if(!modo||etapa==='menu'||etapa==='fim'||replay||f<.12)f=0;
+  const corre=teclas.ShiftLeft||teclas.ShiftRight||Math.hypot(joy.x,joy.y)>.95||Math.hypot(corpo.x,corpo.z)>.95;
+  eu.vel=f*(corre?5.6:2.8);
+  if(f){const n=Math.hypot(x,y);x/=n;y/=n;
+    eu.x=clamp(eu.x+(-eu.fz*x+eu.fx*y)*eu.vel*dt,-7,7);eu.z=clamp(eu.z+(eu.fx*x+eu.fz*y)*eu.vel*dt,.7,9.3);
+    const minimo=regra===MODOS.tres?6.8:.9,d=Math.hypot(eu.x,eu.z);if(d<minimo){eu.x*=minimo/d;eu.z*=minimo/d;}
+    eu.passo+=eu.vel*dt*3.2;}
+  olharAro();
+}
+function animarJogador(dt){
+  eu.pulo=Math.max(0,eu.pulo-dt*2.2);
+  const anda=eu.vel>0?Math.sin(eu.passo)*(eu.vel>3?.9:.55):0, salto=Math.sin(eu.pulo*Math.PI)*.35;
+  jogadorObj.position.set(eu.x,salto+(eu.vel?Math.abs(Math.cos(eu.passo))*.05:0),eu.z);
+  jogadorObj.rotation.y=Math.atan2(-eu.fx,-eu.fz);
+  jogadorObj.visible=vista===3;
+  pernaE.rotation.x=anda;pernaD.rotation.x=-anda;
+  const chute=eu.pulo>0||carregando!==null||gesto||braco.fase==='subindo';
+  bracoD.rotation.x=chute?2.7:drible>0?.55+Math.sin(fase*Math.PI)*.35:anda*.7+.35;
+  bracoE.rotation.x=chute?2.2:-anda*.8;
+}
+/* bola parada na mão ou quicando */
+function segurar(dt){
+  drible=Math.max(0,drible-dt);if(eu.vel||quicar)drible=Math.max(drible,.05);
+  if(carregando!==null)return bola.position.copy(posBola(.16,1.6+(cargaAtual()-.4)*.75));
+  if(gesto)return bola.position.lerp(posBola(.16+dedo3d.x,dedo3d.y),1-Math.exp(-dt*30));
+  if(modo==='camera'&&braco.fase!=='abaixe o braço'&&mao3d.y>1.75&&!eu.vel)return bola.position.lerp(posBola(mao3d.x,mao3d.y),1-Math.exp(-dt*30));
+  if(drible>0||fase>0){
+    const antes=fase;fase+=dt*(eu.vel>3?2.6:1.9);
+    if(antes<.5&&fase>=.5)som(95,.12,'sine',.3);
+    if(fase>=1)fase=drible>0?fase-1:0;
+    const h=R+Math.pow(Math.abs(1-fase*2),.7)*(1.05-R);
+    return bola.position.copy(posBola(vista===1?.3:.42,vista===1?R+(h-R)*1.3:h,vista===1?.85:.3));
+  }
+  return bola.position.lerp(posBola(vista===1?.3:.32,vista===1?1.5:1.25,vista===1?.7:.32),1-Math.exp(-dt*20));
+}
+
 /* ---------- efeitos ---------- */
 function nuvem(n,tam){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(-99),3));
   const p=new THREE.Points(geo,new THREE.PointsMaterial({...aditivo,color:0xffa53d,size:tam}));p.frustumCulled=false;cena.add(p);return p;}
@@ -198,17 +268,24 @@ function efeitos(dt,emFogo){
   for(let i=t.count-1;i>0;i--)t.setXYZ(i,t.getX(i-1),t.getY(i-1),t.getZ(i-1));
   if(voando||replay)t.setXYZ(0,bola.position.x,bola.position.y,bola.position.z);else t.setXYZ(0,-99,-99,-99);
   t.needsUpdate=true;rastro.material.color.set(emFogo?0xff5a10:0xffd9a0);rastro.material.opacity=emFogo?.75:.16;rastro.material.size=emFogo?.42:.2;
-  // câmera acompanha a bola de leve e treme no aro
-  const b=voando||replay;olhar.x+=((b?bola.position.x*.25:0)-olhar.x)*Math.min(1,dt*4);olhar.y+=((b?2.4+(bola.position.y-2.4)*.12:2.4)-olhar.y)*Math.min(1,dt*4);
-  tremor=Math.max(0,tremor-dt*3);
-  camera.position.set(alea(-1,1)*tremor*.03,2.2+alea(-1,1)*tremor*.03,SAIDA.z+2.8);camera.lookAt(olhar);
+  tremor=Math.max(0,tremor-dt*3);enquadrar(Math.min(1,dt*6));
+}
+const alvoCam=new THREE.Vector3(),alvoOlhar=new THREE.Vector3();
+function enquadrar(k){
+  const d=Math.hypot(eu.x,eu.z), voa=voando||replay;
+  if(vista===1){alvoCam.set(eu.x-eu.fx*1.25,2.05,eu.z-eu.fz*1.25);alvoOlhar.set(0,d<2.5?2.4:1.75,0);}
+  else{const atras=camera.aspect<1?4.6:3.8;alvoCam.set(eu.x-eu.fx*atras,3.1,eu.z-eu.fz*atras);alvoOlhar.set(eu.x*.25,d<2.5?2.3:1.9,eu.z*.25);}
+  if(voa){alvoOlhar.x+=(bola.position.x-alvoOlhar.x)*.3;alvoOlhar.y+=(bola.position.y-alvoOlhar.y)*.25;}
+  camera.position.lerp(alvoCam,k);olhar.lerp(alvoOlhar,k);
+  if(tremor>0){camera.position.x+=alea(-1,1)*tremor*.02;camera.position.y+=alea(-1,1)*tremor*.02;}
+  camera.lookAt(olhar);
 }
 // reduz a qualidade sozinho se o aparelho não acompanhar
 let quadros=0,inicioMedida=performance.now();
 function medir(agora){quadros++;if(agora-inicioMedida<3000)return;const fps=quadros*1000/(agora-inicioMedida);quadros=0;inicioMedida=agora;
   if(fps>=40)return;if(escala>1){escala=1;renderer.setPixelRatio(1);redimensionar();}else if(sol.castShadow){sol.castShadow=false;}else if(escala>.75){escala=.75;renderer.setPixelRatio(escala);redimensionar();}}
 
-function redimensionar(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?72:52;camera.updateProjectionMatrix();camera.position.set(0,2.2,SAIDA.z+2.8);camera.lookAt(olhar);}
+function redimensionar(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?72:52;camera.updateProjectionMatrix();}
 addEventListener('resize',redimensionar);redimensionar();
 
 /* ---------- som ---------- */
@@ -220,7 +297,7 @@ function chiado(dur,freq,vol){if(!audio)return;const n=audio.sampleRate*dur|0,bu
   const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=.8;g.gain.value=vol;src.connect(f).connect(g).connect(audio.destination);src.start();}
 
 /* ---------- jogo ---------- */
-const MODOS={classico:{nome:'Clássico',tiros:5,z:4.2,vale:1},tres:{nome:'Bola de 3',tiros:5,z:6.75,vale:3},
+const MODOS={livre:{nome:'Quadra livre',tiros:10,z:6,vale:0},classico:{nome:'Clássico',tiros:5,z:4.2,vale:1},tres:{nome:'Bola de 3',tiros:5,z:6.75,vale:3},
   relogio:{nome:'Contra o relógio',tiros:Infinity,tempo:60,z:4.2,vale:1},sequencia:{nome:'Sequência',tiros:10,z:4.2,vale:1,dobra:true}};
 let modo=null,regra=MODOS.classico,etapa='menu',jogador=0,nJog=1,placares=[],tentativas=[],pontos=0,seguidas=0,limite=0;
 let voando=false,tempoVoo=0,pontuou=false,tocouAro=false,tempoRede=0,msgTimer,retorno='',gravando=[],ultimaCesta=null,replay=null;
@@ -238,12 +315,12 @@ function atualizarPlacar(){
   const n=Number.isFinite(regra.tiros)?regra.tiros:0;
   $('bolinhas').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<tentativas.length?(tentativas[i]?'ok':'no'):''}"></i>`).join('');
 }
-function bolaNaMao(){voando=false;bola.position.copy(SAIDA);vel.set(0,0,0);}
+function bolaNaMao(){voando=false;fase=0;bola.position.copy(posBola(.32,1.3));vel.set(0,0,0);}
 function botao(texto){const b=$('tiro');b.style.display=texto?'block':'none';if(texto)b.textContent=texto;}
 
 function novoJogo(){placares=[];jogador=0;ultimaCesta=null;$('rever').style.display='none';prepararTurno();}
 function prepararTurno(){
-  regra=MODOS[$('modo').value];nJog=+$('jogadores').value;SAIDA.z=regra.z;redimensionar();
+  regra=MODOS[$('modo').value];nJog=+$('jogadores').value;eu.x=0;eu.z=regra.z;eu.vel=0;olharAro();neutro=parado=null;corpo.x=corpo.z=0;redimensionar();enquadrar(1);
   $('fim').style.display='none';tentativas=[];pontos=0;seguidas=0;bolaNaMao();
   calib={n:0,forca:5,lateral:0};braco.largura=0;braco.hist=[];braco.fase='esperando';braco.lado=null;
   if(modo==='camera'){etapa='aguardando';botao('');avisar(`${nJog>1?`Jogador ${jogador+1}: a`:'A'}pareça na câmera`,0);atualizarPlacar();}
@@ -290,21 +367,33 @@ function analisar(origem){
 function arremessar(forca,desvio){
   if(voando||replay||etapa!=='jogo')return;
   const a=+$('ajuda').value/100;
-  const f=1+(forca-1)*.22*(1-a*.8), y=desvio*(1-a);
-  const origem=bola.position;
+  olharAro();bola.position.copy(posBola(.14,clamp(bola.position.y,1.85,2.6)));
+  const origem=bola.position, distancia=Math.hypot(origem.x,origem.z), perto=distancia<1.9;
+  valor=regra.vale||(Math.hypot(eu.x,eu.z)>=6.75?3:2);eu.pulo=1;drible=0;fase=0;
+  // de perto vira bandeja: quase sem erro
+  const f=perto?1:1+(forca-1)*.22*(1-a*.8), y=perto?0:desvio*(1-a);
   const dx=ARO.x-origem.x, dz=ARO.z-origem.z, d=Math.hypot(dx,dz), dh=ARO.y-origem.y;
   // o arco depende da altura da mão: a bola sempre chega ao aro descendo a 47°
   const t=Math.atan(2*dh/d+1.07);
   const v=Math.sqrt(G*d*d/(2*Math.cos(t)**2*(d*Math.tan(t)-dh)))*f;
   const dir=Math.atan2(dx,-dz)+y;
   vel.set(Math.sin(dir)*Math.cos(t)*v,Math.sin(t)*v,-Math.cos(dir)*Math.cos(t)*v);
-  retorno=analisar(origem);voando=true;pontuou=false;tocouAro=false;tempoVoo=0;mostrarForca(forca);gravando=[origem.clone()];
+  retorno=analisar(origem);voando=true;
+  bandeja=perto?{t:0,de:origem.clone(),alto:new THREE.Vector3(origem.x*.25,4.15,origem.z*.25)}:null;if(bandeja)vel.set(0,1,0);pontuou=false;tocouAro=false;tempoVoo=0;mostrarForca(forca);gravando=[origem.clone()];
+}
+
+/* bandeja: curva guiada até acima do aro, depois a bola só cai */
+let bandeja=null;const fimBandeja=new THREE.Vector3(0,3.32,0);
+function passoBandeja(){
+  const b=bandeja,t=b.t=Math.min(1,b.t+1/36),u=1-t;
+  bola.position.set(0,0,0).addScaledVector(b.de,u*u).addScaledVector(b.alto,2*u*t).addScaledVector(fimBandeja,t*t);
+  if(t>=1){bandeja=null;vel.set(0,-1.5,0);}
 }
 
 function terminarTentativa(){
   if(!pontuou)avisar(retorno,1500);
   tentativas.push(pontuou);
-  if(pontuou){seguidas++;pontos+=regra.vale*(regra.dobra&&seguidas>1?2:1);ultimaCesta=gravando;if(!regra.tempo)$('rever').style.display='block';}
+  if(pontuou){seguidas++;pontos+=valor*(regra.dobra&&seguidas>1?2:1);ultimaCesta=gravando;if(!regra.tempo)$('rever').style.display='block';}
   else seguidas=0;
   bolaNaMao();atualizarPlacar();
   if(tentativas.length>=regra.tiros)fimDoTurno();
@@ -330,11 +419,11 @@ function fisica(dt){
   const p=bola.position, antes=p.y;
   vel.y-=G*dt;p.addScaledVector(vel,dt);
   // aro: ponto mais próximo do círculo
-  const h=Math.hypot(p.x,p.z)||1e-6;prox.set(p.x/h*RAIO,ARO.y,p.z/h*RAIO);colidir(prox,R+.014,.55);
+  const h=Math.hypot(p.x,p.z)||1e-6;prox.set(p.x/h*RAIO,ARO.y,p.z/h*RAIO);if(h>.02)colidir(prox,R+.014,.55);
   // tabela
   prox.set(clamp(p.x,-TAB.w/2,TAB.w/2),clamp(p.y,TAB.y0,TAB.y1),TAB.z);colidir(prox,R,.6);
   if(!pontuou&&antes>=ARO.y&&p.y<ARO.y&&Math.hypot(p.x,p.z)<RAIO-.04){
-    pontuou=true;tempoRede=.6;vel.x*=.3;vel.z*=.3;avisar(tocouAro?'CESTA!':'NA LATA! 🔥');explodir();chiado(.45,3200,.5);chiado(1.3,900,tocouAro?.25:.45);navigator.vibrate?.([40,40,80]);
+    pontuou=true;tempoRede=.6;vel.x*=.3;vel.z*=.3;avisar(Math.hypot(eu.x,eu.z)<1.9?'BANDEJA! 💪':valor===3?'DE TRÊS! 🎯':tocouAro?'CESTA!':'NA LATA! 🔥');explodir();chiado(.45,3200,.5);chiado(1.3,900,tocouAro?.25:.45);navigator.vibrate?.([40,40,80]);
     [523,659,784].forEach((f,i)=>som(f,.3,'sine',.2,i*.09));
   }
   if(p.y<R){p.y=R;if(vel.y<-1){som(110,.18,'sine',.35);vel.y*=-.65;vel.x*=.8;vel.z*=.8;if(tempoVoo>.3)tempoVoo=Math.max(tempoVoo,3.2);}}
@@ -346,7 +435,7 @@ function comecarCarga(){if(etapa==='troca'){prepararTurno();return;}if(modo==='t
 const cargaAtual=()=>.4+1.2*(1-Math.abs(((performance.now()-carregando)/900)%2-1));
 function soltarCarga(){if(carregando===null)return;const f=cargaAtual();carregando=null;arremessar(1+(f-1)*1.3,(Math.random()-.5)*.05);}
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)comecarCarga();}
-  if(e.key.toLowerCase()==='d')$('debug').style.display=$('debug').style.display==='block'?'none':'block';});
+  if(e.key.toLowerCase()==='i')$('debug').style.display=$('debug').style.display==='block'?'none':'block';});
 addEventListener('keyup',e=>{if(e.code==='Space')soltarCarga();});
 $('tiro').addEventListener('pointerdown',comecarCarga);
 addEventListener('pointerup',soltarCarga);
@@ -357,12 +446,12 @@ const podeArremessar=()=>modo&&etapa==='jogo'&&!voando&&!replay;
 $('jogo').addEventListener('pointerdown',e=>{
   audio?.resume();if(!podeArremessar()||gesto)return;
   try{$('jogo').setPointerCapture(e.pointerId);}catch{}
-  gesto={id:e.pointerId,x0:e.clientX,y0:e.clientY,pts:[[e.timeStamp,e.clientX,e.clientY]]};dedo3d.copy(SAIDA);
+  gesto={id:e.pointerId,x0:e.clientX,y0:e.clientY,pts:[[e.timeStamp,e.clientX,e.clientY]]};dedo3d.set(0,1.6,0);
 });
 $('jogo').addEventListener('pointermove',e=>{
   if(!gesto||e.pointerId!==gesto.id)return;
   gesto.pts.push([e.timeStamp,e.clientX,e.clientY]);while(gesto.pts.length>2&&e.timeStamp-gesto.pts[0][0]>100)gesto.pts.shift();
-  dedo3d.set(clamp((e.clientX-gesto.x0)/innerWidth*1.6,-.6,.6),clamp(SAIDA.y+(gesto.y0-e.clientY)/innerHeight*1.2,1.5,2.6),SAIDA.z);
+  dedo3d.set(clamp((e.clientX-gesto.x0)/innerWidth*1.6,-.6,.6),clamp(1.6+(gesto.y0-e.clientY)/innerHeight*2,1.5,2.6),0);
 });
 $('jogo').addEventListener('pointerup',e=>{
   if(!gesto||e.pointerId!==gesto.id)return;
@@ -378,6 +467,23 @@ let escondido=0;
 addEventListener('visibilitychange',()=>{if(document.hidden)escondido=performance.now();else{if(escondido&&regra.tempo&&etapa==='jogo')limite+=performance.now()-escondido;escondido=0;audio?.resume();manterTela();}});
 async function manterTela(){try{if(modo)await navigator.wakeLock?.request('screen');}catch{}}
 
+// controle de movimento na tela
+let joyId=null;
+function moverJoy(e){const r=$('joy').getBoundingClientRect();let x=(e.clientX-r.left-64)/48,y=(e.clientY-r.top-64)/48;const n=Math.max(1,Math.hypot(x,y));
+  x/=n;y/=n;joy.x=x;joy.y=-y;$('joy').firstElementChild.style.transform=`translate(${x*40}px,${y*40}px)`;}
+function soltarJoy(){joyId=null;joy.x=joy.y=0;$('joy').firstElementChild.style.transform='';}
+$('joy').addEventListener('pointerdown',e=>{joyId=e.pointerId;try{$('joy').setPointerCapture(joyId);}catch{}moverJoy(e);});
+$('joy').addEventListener('pointermove',e=>{if(e.pointerId===joyId)moverJoy(e);});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('joy').addEventListener(ev,e=>{if(e.pointerId===joyId)soltarJoy();});
+const trocarVista=()=>{vista=vista===1?3:1;$('vista').value=vista;};
+const alternarQuique=()=>{quicar=!quicar;$('bQuicar').classList.toggle('on',quicar);};
+$('bVista').onclick=trocarVista;$('bQuicar').onclick=alternarQuique;
+addEventListener('keydown',e=>{if(etapa==='menu')return;teclas[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault();
+  if(!e.repeat&&e.code==='KeyV')trocarVista();if(!e.repeat&&e.code==='KeyQ')alternarQuique();});
+addEventListener('keyup',e=>teclas[e.code]=false);
+const soltarTudo=()=>{for(const k in teclas)teclas[k]=false;soltarJoy();};
+addEventListener('blur',soltarTudo);
+
 /* ---------- rastreamento ---------- */
 class OneEuro{
   constructor(min=3,beta=1){this.min=min;this.beta=beta;this.x=null;this.dx=0;}
@@ -391,7 +497,7 @@ const sub=(a,b)=>new THREE.Vector3(a.x-b.x,a.y-b.y,a.z-b.z);
 let pose,video,tVideo=-1,tAnt=0,custo=30,proximo=0,tLuz=0,escuro=false;
 const luz=document.createElement('canvas');luz.width=32;luz.height=24;
 const gLuz=luz.getContext('2d',{willReadFrequently:true});
-const mao3d=new THREE.Vector3(0.12,2.1,4.2);
+const mao3d=new THREE.Vector3(.16,1.3,0);
 const braco={altura:0,hist:[],largura:0,lado:null,fase:'esperando',desde:0,angulo:0,vel:0,pico:0,punho:0,punhoIni:0,elev:0,lateral:0};
 
 let carga=null;
@@ -458,8 +564,8 @@ function rastrear(agora){
   if(!visivel){
     // a mão sumiu por cima no meio da subida: conta como arremesso
     if(braco.fase==='subindo'&&braco.altura<.5)soltar();
-    else if(braco.fase!=='abaixe o braço'){braco.fase='esperando';mao3d.copy(SAIDA);}
-    braco.hist=[];$('status').textContent='⚠️ Mostre o ombro e a mão';return;
+    else if(braco.fase!=='abaixe o braço'){braco.fase='esperando';mao3d.set(.16,1.3,0);}
+    braco.hist=[];corpo.x=corpo.z=0;$('status').textContent='⚠️ Mostre o ombro e a mão';return;
   }
   // medidas em "larguras de ombro": funcionam a qualquer distância
   const largura=Math.max(Math.hypot((lm[11].x-lm[12].x)*W,(lm[11].y-lm[12].y)*H),H*.08);
@@ -468,8 +574,18 @@ function rastrear(agora){
   braco.lateral=(lm[iP].x-lm[iO].x)*W/braco.largura;
   // a bola acompanha a mão antes da soltura
   if(!voando&&!replay&&braco.fase!=='abaixe o braço')
-    mao3d.set(clamp(-(braco.lateral-calib.lateral)*.3,-.55,.55),clamp(1.85-altura*.4,1.3,2.6),SAIDA.z);
-  else mao3d.copy(SAIDA);
+    mao3d.set(clamp(.16-(braco.lateral-calib.lateral)*.3,-.55,.7),clamp(1.85-altura*.4,1.3,2.6),0);
+  else mao3d.set(.16,1.3,0);
+  // passos para o lado movem o jogador; chegar perto da câmera avança, afastar recua
+  const cx=(lm[11].x+lm[12].x)/2,sw=Math.abs(lm[11].x-lm[12].x);
+  if(!neutro&&sw>.05&&etapa==='jogo'){
+    if(!parado||Math.abs(cx-parado.x)>parado.w*.25||Math.abs(sw/parado.w-1)>.1)parado={x:cx,w:sw,t:agora};
+    else if(agora-parado.t>1000){neutro=parado;parado=null;avisar('Posição marcada: dê um passo para se mover',2000);}
+  }
+  if(neutro&&braco.fase!=='subindo'){
+    const lado=-(cx-neutro.x)/neutro.w,perto=sw/neutro.w-1,zona=(v,m,esc)=>Math.abs(v)<m?0:clamp(Math.sign(v)*(Math.abs(v)-m)/esc,-1,1);
+    corpo.x=zona(lado,.55,.9);corpo.z=zona(perto,.16,.25);
+  }else corpo.x=corpo.z=0;
   maquina(agora,altura);
   $('status').textContent=braco.fase==='abaixe o braço'?'⬇️ Abaixe a mão':'🏀 Pronto: levante a mão';
   $('debug').textContent=`altura ${altura.toFixed(2)}\npico de subida ${braco.pico.toFixed(1)}\nbraço ${lado}\nref. força ${calib.forca.toFixed(1)}\nrastreio ${custo.toFixed(0)} ms`;
@@ -481,6 +597,7 @@ function maquina(agora,altura){
   b.hist.push([agora,altura]);while(b.hist.length>2&&agora-b.hist[0][0]>130)b.hist.shift();
   const [t0,a0]=b.hist[0], subida=agora-t0>15?(a0-altura)/((agora-t0)/1000):0;
   b.altura=altura;
+  if(subida<-1.3&&altura>.35&&!voando)drible=.7; // bater a mão para baixo quica a bola
   if(b.fase==='abaixe o braço'){if(altura>-.15&&!voando){b.fase='esperando';b.hist=[[agora,altura]];}return;}
   if(voando||replay||etapa!=='jogo')return;
   if(b.fase==='esperando'){
@@ -508,7 +625,7 @@ function soltar(){
 }
 
 /* ---------- início e laço ---------- */
-function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
+function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';vista=+$('vista').value;$('acoes').style.display='flex';$('joy').style.display=m==='teclado'?'block':'none';document.activeElement?.blur();$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
   $('status').textContent=m==='teclado'?'👆 Deslize para cima para arremessar':'Iniciando';$('forca').style.display='none';audio.resume();novoJogo();manterTela();}
 $('bTec').onclick=()=>abrir('teclado');
 $('bCam').onclick=async()=>{
@@ -521,7 +638,7 @@ $('denovo').onclick=novoJogo;
 $('rever').onclick=$('replayFim').onclick=rever;
 function voltarMenu(){
   if(etapa==='menu')return;
-  gesto=null;
+  gesto=null;bandeja=null;soltarTudo();corpo.x=corpo.z=0;$('acoes').style.display=$('joy').style.display='none';
   etapa='menu';modo=null;voando=false;replay=null;carregando=null;clearTimeout(fimForca);avisar('',1);botao('');alerta('');bolaNaMao();
   for(const id of ['fim','cam','forca','rever','voltar'])$(id).style.display='none';
   video?.srcObject?.getTracks().forEach(t=>t.stop());video=null; // desliga a câmera no menu
@@ -542,19 +659,18 @@ renderer.setAnimationLoop(()=>{
   if(voando){
     // passo fixo: mesma velocidade de jogo em aparelho lento ou rápido
     acumulado+=dt;
-    while(voando&&acumulado>=1/60){acumulado-=1/60;tempoVoo+=1/60;for(let i=0;i<6;i++)fisica(1/360);gravando.push(bola.position.clone());bola.rotation.x-=.15;
-      if(tempoVoo>2.8||(tempoVoo>.5&&vel.y<0&&bola.position.y<1.9))terminarTentativa();}
+    while(voando&&acumulado>=1/60){acumulado-=1/60;tempoVoo+=1/60;if(bandeja)passoBandeja();else for(let i=0;i<6;i++)fisica(1/360);gravando.push(bola.position.clone());bola.rotation.x-=.15;
+      if(!bandeja&&(tempoVoo>2.8||(tempoVoo>.5&&vel.y<0&&bola.position.y<1.9)))terminarTentativa();}
   }else{
     acumulado=0;
     if(replay)passoReplay(dt);
-    else if(carregando!==null)bola.position.set(SAIDA.x,1.6+(cargaAtual()-.4)*.75,SAIDA.z);
-    else if(gesto)bola.position.lerp(dedo3d,1-Math.exp(-dt*30));
-    else bola.position.lerp(modo==='camera'?mao3d:SAIDA,1-Math.exp(-dt*30));
+    else if(etapa!=='menu')segurar(dt);
   }
   if(regra.tempo&&etapa==='jogo'){const s=Math.ceil((limite-agora)/1000);if(s!==segundo){segundo=s;atualizarPlacar();}if(agora>=limite&&!voando&&!replay){carregando=null;fimDoTurno();}}
   if(carregando!==null)$('forca').firstElementChild.style.width=((cargaAtual()-.4)/1.2*100)+'%';
   tempoRede=Math.max(0,tempoRede-dt);
   const s=Math.sin(tempoRede*30)*tempoRede;rede.scale.set(1-s*.3,1+s*.6,1-s*.3);
+  mover(dt);animarJogador(dt);
   const emFogo=seguidas>=2;$('placar').classList.toggle('fogo',emFogo);
   efeitos(dt,emFogo);medir(agora);
   renderer.render(cena,camera);

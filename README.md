@@ -10,6 +10,7 @@ Jogo de basquete 3D controlado pela webcam, em um único arquivo HTML (Three.js 
 Não há treino: a força se ajusta a cada arremesso.
 
 ## Recursos
+- Quadra livre com movimentação, quique, bandeja e câmera em 1ª ou 3ª pessoa
 - Modos: clássico, bola de 3, contra o relógio e sequência (cestas seguidas valem dobro)
 - Disputa a dois
 - Bola acompanha a mão e cada erro mostra o que corrigir
@@ -17,4 +18,5 @@ Não há treino: a força se ajusta a cada arremesso.
 - Recordes salvos no navegador e replay em câmera lenta
 
 - Sem câmera: deslize para cima (dedo ou mouse) ou segure e solte a barra de espaço.
-- Tecla **D**: mostra ângulos e velocidades detectados.
+- WASD/setas andam, Shift corre, Q quica, V troca entre 1ª e 3ª pessoa
+- Tecla **I**: mostra ângulos e velocidades detectados.
