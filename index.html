@@ -600,10 +600,21 @@ function carregarRastreio(){
     catch{pose=await V.PoseLandmarker.createFromOptions(arquivos,opcoes('CPU'));}
   })().catch(e=>{carga=null;throw e;});
 }
+/* tenta a configuração ideal e, se a câmera não responder, uma cada vez mais simples */
+async function abrirCamera(){
+  const opcoes=[{width:{ideal:480},height:{ideal:360},facingMode:'user'},{facingMode:'user'},true];
+  let erro;
+  for(const video of opcoes){
+    try{return await navigator.mediaDevices.getUserMedia({video,audio:false});}
+    catch(e){erro=e;if(e.name==='NotAllowedError'||e.name==='NotFoundError')break;
+      $('erro').textContent='A câmera demorou a responder, tentando de novo...';await new Promise(r=>setTimeout(r,800));}
+  }
+  throw erro;
+}
 async function iniciarCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador não libera a câmera aqui. Abra pelo link https no Chrome ou Safari.');
   const pronto=carregarRastreio();pronto.catch(()=>{});
-  const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:480},height:{ideal:360},frameRate:{ideal:60},facingMode:'user'},audio:false});
+  const stream=await abrirCamera();
   video=document.createElement('video');video.srcObject=stream;video.muted=true;video.playsInline=true;await video.play();
   $('erro').textContent='Carregando o rastreamento...';await pronto;
   $('cam').width=video.videoWidth;$('cam').height=video.videoHeight;tVideo=-1;
@@ -722,7 +733,7 @@ $('bCam').onclick=async()=>{
   $('bCam').disabled=true;$('erro').textContent='Permita o uso da câmera...';
   try{if(!video||!pose)await iniciarCamera();$('erro').textContent='';$('bCam').disabled=false;$('cam').style.display='block';abrir('camera');}
   catch(e){console.error(e);video?.srcObject?.getTracks().forEach(t=>t.stop());video=null;$('bCam').disabled=false;
-    $('erro').textContent=e.name==='NotAllowedError'?'A câmera foi bloqueada. Libere nas permissões do site e tente de novo.':e.name==='NotFoundError'?'Nenhuma câmera encontrada.':'Não deu para iniciar a câmera: '+e.message;}
+    $('erro').textContent=e.name==='NotAllowedError'?'A câmera foi bloqueada. Libere nas permissões do site e tente de novo.':e.name==='NotFoundError'?'Nenhuma câmera encontrada.':['AbortError','NotReadableError','TrackStartError'].includes(e.name)?'A câmera não respondeu. Feche outros apps e abas que usam a câmera, reabra o navegador e tente de novo.':'Não deu para iniciar a câmera: '+e.message;}
 };
 $('denovo').onclick=novoJogo;
 $('rever').onclick=$('replayFim').onclick=rever;
