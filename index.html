@@ -196,16 +196,83 @@ const bola=malha(new THREE.SphereGeometry(R,32,24),std(0xffffff,.62,0,{map:couro
 const eu={x:0,z:4.2,fx:0,fz:-1,passo:0,vel:0,pulo:0};
 let vista=3,quicar=false,drible=0,fase=0,corpo={x:0,z:0},neutro=null,parado=null,valor=2;
 const jogadorObj=new THREE.Group();cena.add(jogadorObj);
-const pele=std(0xc98a62,.7),camisa=std(0xf5f5f5,.6),short=std(0x1e3a8a,.6),tenis=std(0xef4444,.4),cabelo=std(0x1b120c,.9);
-function peca(pai,geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;pai.add(m);return m;}
-function membro(x,y,comp,raio,mat,pe){const g=new THREE.Group();g.position.set(x,y,0);jogadorObj.add(g);
-  peca(g,new THREE.CapsuleGeometry(raio,comp-raio*2,4,10),mat,0,-comp/2,0);if(pe)peca(g,new THREE.BoxGeometry(.15,.1,.28),tenis,0,-comp,-.06);return g;}
-const pernaE=membro(-.13,.9,.85,.085,pele,true),pernaD=membro(.13,.9,.85,.085,pele,true);
-const bracoE=membro(-.31,1.52,.66,.062,pele),bracoD=membro(.31,1.52,.66,.062,pele);
-peca(jogadorObj,new THREE.CapsuleGeometry(.23,.36,6,14),camisa,0,1.28,0).scale.z=.65;
-peca(jogadorObj,new THREE.CylinderGeometry(.21,.23,.34,14),short,0,.9,0).scale.z=.7;
-peca(jogadorObj,new THREE.SphereGeometry(.15,18,14),pele,0,1.8,0);
-peca(jogadorObj,new THREE.SphereGeometry(.158,18,10,0,7,0,1.7),cabelo,0,1.82,.015);
+const fis=(cor,r,extra={})=>new THREE.MeshPhysicalMaterial({color:cor,roughness:r,...extra});
+const pele=fis(0xb9764f,.5,{sheen:.4,sheenColor:0xffb08a}),labio=std(0x8a4436,.5),cabelo=std(0x17100b,.85),olho=std(0xf4f0ea,.25),iris=std(0x2a170c,.2);
+const tecido=textura(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#d8d8d8';for(let y=0;y<64;y+=4)for(let x=(y/4%2)*2;x<64;x+=4)g.fillRect(x,y,2,2);});
+tecido.wrapS=tecido.wrapT=THREE.RepeatWrapping;tecido.repeat.set(6,6);
+const uniforme=textura(512,512,(g,W,H)=>{g.fillStyle='#f4f5f7';g.fillRect(0,0,W,H);
+  for(let y=0;y<H;y+=5)for(let x=(y/5%2)*3;x<W;x+=6){g.fillStyle='rgba(0,0,0,.05)';g.fillRect(x,y,2,2);}
+  g.fillStyle='#1e3a8a';for(const x of [W*.25,W*.75])g.fillRect(x-15,0,30,H);
+  g.fillStyle='#f97316';for(const x of [W*.25,W*.75])g.fillRect(x-5,0,10,H);
+  g.fillStyle='#1e3a8a';g.fillRect(0,H-26,W,26);g.textAlign='center';g.lineWidth=8;g.strokeStyle='#f97316';
+  // o centro das costas fica na emenda da textura (x=0 e x=W)
+  for(const x of [0,W]){g.font='italic 900 170px system-ui';g.strokeText('10',x,H*.62);g.fillText('10',x,H*.62);g.font='800 30px system-ui';g.fillText('TERRAÇO',x,H*.3);}
+  g.font='italic 900 90px system-ui';g.strokeText('10',W/2,H*.55);g.fillText('10',W/2,H*.55);});
+const camisa=std(0xffffff,.75,0,{map:uniforme}),azul=std(0x1e3a8a,.75,0,{map:tecido}),laranja=std(0xf97316,.6),meia=std(0xf5f5f5,.85,0,{map:tecido}),
+  couroTenis=fis(0xd81f2a,.35,{clearcoat:.6}),sola=std(0xf1f1f1,.6),preto2=std(0x111114,.5);
+function peca(pai,geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;pai.add(m);return m;}
+function junta(pai,x,y,z){const g=new THREE.Group();g.position.set(x,y,z);pai.add(g);return g;}
+const esfera=(r,a=18,b=14)=>new THREE.SphereGeometry(r,a,b);
+const capsula=(r,c)=>new THREE.CapsuleGeometry(r,c,4,10);
+/* volume torneado: lista de [altura, raio], de baixo para cima */
+const torno=(perfil,n=22)=>new THREE.LatheGeometry(perfil.map(([y,r])=>new THREE.Vector2(r,y)),n);
+const toro=(r,t)=>new THREE.TorusGeometry(r,t,8,24);
+const deitado=m=>{m.rotation.x=Math.PI/2;return m;};
+
+const quadril=junta(jogadorObj,0,.99,0);
+peca(quadril,torno([[-.14,.13],[-.08,.175],[.02,.17],[.1,.152]]),azul,0,0,0,1,1,.74);
+deitado(peca(quadril,toro(.152,.016),laranja,0,.095,0,1,.74,1));
+const tronco=junta(quadril,0,.08,0);
+peca(tronco,torno([[0,.15],[.1,.147],[.22,.175],[.34,.215],[.43,.225],[.49,.18],[.53,.085]],36),camisa,0,0,0,1,1,.64);
+deitado(peca(tronco,toro(.083,.014),azul,0,.53,0,1,.8,1));
+peca(tronco,torno([[.5,.07],[.57,.058],[.64,.062]]),pele);
+// cabeça
+const cabeca=junta(tronco,0,.74,0);
+peca(cabeca,esfera(.122,28,22),pele,0,0,0,.95,1.12,1);
+peca(cabeca,esfera(.088,20,16),pele,0,-.052,-.028,1,.82,1);                       // queixo
+peca(cabeca,capsula(.018,.038),pele,0,-.012,-.122).rotation.x=-.28;               // nariz
+for(const x of [-.043,.043]){peca(cabeca,esfera(.019),olho,x,.018,-.107,1.2,.75,.6);peca(cabeca,esfera(.0095),iris,x,.018,-.119);
+  peca(cabeca,capsula(.007,.035),cabelo,x,.048,-.113).rotation.z=Math.PI/2-x*2.5;}
+peca(cabeca,capsula(.008,.04),labio,0,-.059,-.111).rotation.z=Math.PI/2;
+for(const x of [-.118,.118])peca(cabeca,esfera(.03),pele,x,.002,0,.45,1.1,.8);
+peca(cabeca,new THREE.SphereGeometry(.128,28,16,0,Math.PI*2,0,Math.PI*.46),cabelo,0,.016,.006,.97,1.13,1.03).rotation.x=.28;
+deitado(peca(cabeca,toro(.119,.014),laranja,0,.064,0,.99,1.03,1));                 // faixa
+
+function braco3d(lado){
+  const ombro=junta(tronco,lado*.228,.425,0);
+  peca(ombro,esfera(.064),pele,0,-.008,0,1,1.15,1);
+  peca(ombro,torno([[-.31,.046],[-.22,.056],[-.13,.07],[-.04,.066],[.02,.052]]),pele,0,0,0,1.06,1,1.06);
+  peca(tronco,esfera(.075),camisa,lado*.165,.455,0,1.15,.62,.82);               // ombro da camisa
+  const cotovelo=junta(ombro,0,-.31,0);
+  peca(cotovelo,esfera(.047),pele);
+  peca(cotovelo,torno([[-.27,.029],[-.19,.037],[-.08,.053],[0,.046]]),pele);
+  peca(cotovelo,torno([[-.262,.033],[-.215,.038]]),lado>0?laranja:azul);           // munhequeira
+  const punho=junta(cotovelo,0,-.27,0);
+  peca(punho,esfera(.043),pele,0,-.045,0,.95,1.15,.5);
+  for(let i=0;i<4;i++){const d=peca(punho,capsula(.0105,.05),pele,(i-1.5)*.021,-.115,-.006);d.rotation.x=.18;d.rotation.z=(i-1.5)*.07;}
+  peca(punho,capsula(.013,.038),pele,-lado*.045,-.058,-.016).rotation.z=-lado*.75;
+  cotovelo.scale.set(1.08,1,1.08);
+  return {ombro,cotovelo,punho};
+}
+function perna3d(lado){
+  const coxa=junta(quadril,lado*.1,-.06,0);
+  peca(coxa,torno([[-.45,.057],[-.36,.068],[-.2,.092],[-.05,.094],[.03,.08]]),pele);
+  peca(coxa,torno([[-.34,.098],[-.22,.108],[-.06,.106],[.03,.09]]),azul);
+  deitado(peca(coxa,toro(.097,.011),laranja,0,-.335,0));
+  const joelho=junta(coxa,0,-.45,0);
+  peca(joelho,esfera(.059),pele);
+  peca(joelho,torno([[-.43,.038],[-.34,.043],[-.2,.066],[-.08,.064],[.01,.052]]),pele);
+  peca(joelho,torno([[-.43,.045],[-.34,.049],[-.27,.059]]),meia);
+  const pe=junta(joelho,0,-.43,0);
+  deitado(peca(pe,capsula(.062,.13),couroTenis,0,-.025,-.05,1.05,1,.9));
+  peca(pe,torno([[-.02,.064],[.075,.052]]),couroTenis,0,0,.005);
+  deitado(peca(pe,capsula(.066,.14),sola,0,-.072,-.05,1.08,1,.34));
+  peca(pe,capsula(.009,.09),sola,lado*.064,-.028,-.045).rotation.x=1.25;
+  for(let i=0;i<3;i++)peca(pe,capsula(.006,.05),sola,0,.032-i*.012,-.055-i*.03).rotation.z=Math.PI/2;
+  coxa.scale.set(1.08,1,1.08);
+  return {coxa,joelho,pe};
+}
+const bE=braco3d(-1),bD=braco3d(1),pE=perna3d(-1),pD=perna3d(1);
 
 /* posição da bola em relação ao jogador: lado (direita +), altura e distância à frente */
 const tmp=new THREE.Vector3();
@@ -226,17 +293,40 @@ function mover(dt){
     eu.passo+=eu.vel*dt*3.2;}
   olharAro();
 }
+let tempoAnim=0;
 function animarJogador(dt){
-  eu.pulo=Math.max(0,eu.pulo-dt*2.2);
-  const anda=eu.vel>0?Math.sin(eu.passo)*(eu.vel>3?.9:.55):0, salto=Math.sin(eu.pulo*Math.PI)*.35;
-  jogadorObj.position.set(eu.x,salto+(eu.vel?Math.abs(Math.cos(eu.passo))*.05:0),eu.z);
+  eu.pulo=Math.max(0,eu.pulo-dt*1.6);tempoAnim+=dt;
+  const k=Math.min(1,dt*16), vai=(obj,eixo,v,q=k)=>obj.rotation[eixo]+=(v-obj.rotation[eixo])*q;
+  const mira=carregando!==null||!!gesto||braco.fase==='subindo', lanca=eu.pulo>0, anda=eu.vel>0, corre=eu.vel>3, quica=drible>0||fase>0;
+  const resp=Math.sin(tempoAnim*2.2);
+  // pernas
+  let cE=.08,cD=.08,jE=-.16,jD=-.16,inclina=-.05;
+  if(lanca){const s=Math.sin(eu.pulo*Math.PI);cE=cD=.04+s*.12;jE=-.08-s*.35;jD=-.08-s*.55;inclina=.03;}
+  else if(anda){const a=corre?.85:.5,p=eu.passo;cE=Math.sin(p)*a+(corre?.25:.08);cD=-Math.sin(p)*a+(corre?.25:.08);
+    jE=-.15-Math.max(0,Math.cos(p))*(corre?1.5:.8);jD=-.15-Math.max(0,-Math.cos(p))*(corre?1.5:.8);inclina=corre?-.28:-.1;}
+  else if(mira){cE=cD=.42;jE=jD=-.8;inclina=-.08;}
+  else if(quica){cE=.45;cD=.3;jE=-.72;jD=-.55;inclina=-.18;}
+  for(const [p,c,j] of [[pE,cE,jE],[pD,cD,jD]]){vai(p.coxa,'x',c);vai(p.joelho,'x',j);p.pe.rotation.x=-(p.coxa.rotation.x+p.joelho.rotation.x)*(lanca?.5:1);}
+  // braços: [ombro, cotovelo, punho]
+  let D=[.08+resp*.02,.3,0],E=[.08+resp*.02,.3,0];
+  if(anda){const s=Math.sin(eu.passo)*(corre?.8:.45),dobra=corre?1.5:.6;D=[s,dobra,0];E=[-s,dobra,0];}
+  if(quica){const b=Math.sin(fase*Math.PI);D=[.35+b*.15,1-b*.55,.2-b*.7];if(!anda)E=[.45,.9,0];}
+  else if(!lanca&&!mira&&!anda){D=[.35,.95,.2];}
+  if(mira){D=[1.6,1.75,.9];E=[1.4,1.5,.2];}
+  if(lanca){D=[2.75,.18,-1.15];E=[2.2,.65,0];}
+  const rapido=lanca?Math.min(1,dt*28):k;
+  for(const [b,a,lado] of [[bD,D,1],[bE,E,-1]]){vai(b.ombro,'x',a[0],rapido);vai(b.cotovelo,'x',a[1],rapido);vai(b.punho,'x',a[2],rapido);
+    vai(b.ombro,'z',lado*(mira||lanca?-.06:.13));}
+  vai(tronco,'x',inclina);vai(tronco,'y',anda?Math.sin(eu.passo)*.12:0);
+  tronco.scale.z=1+resp*.012;cabeca.rotation.x=-tronco.rotation.x*.7+(lanca||mira?.18:0);
+  // o quadril desce quando os joelhos dobram, para os pés não atravessarem o chão
+  const queda=Math.min(...[pE,pD].map(p=>.45*(1-Math.cos(p.coxa.rotation.x))+.43*(1-Math.cos(p.coxa.rotation.x+p.joelho.rotation.x))));
+  quadril.position.y=.99-queda+resp*.004+(corre?Math.abs(Math.cos(eu.passo))*.06:0);
+  jogadorObj.position.set(eu.x,lanca?Math.sin(eu.pulo*Math.PI)*.42:0,eu.z);
   jogadorObj.rotation.y=Math.atan2(-eu.fx,-eu.fz);
   jogadorObj.visible=vista===3;
-  pernaE.rotation.x=anda;pernaD.rotation.x=-anda;
-  const chute=eu.pulo>0||carregando!==null||gesto||braco.fase==='subindo';
-  bracoD.rotation.x=chute?2.7:drible>0?.55+Math.sin(fase*Math.PI)*.35:anda*.7+.35;
-  bracoE.rotation.x=chute?2.2:-anda*.8;
 }
+
 /* bola parada na mão ou quicando */
 function segurar(dt){
   drible=Math.max(0,drible-dt);if(eu.vel||quicar)drible=Math.max(drible,.05);
@@ -274,7 +364,7 @@ const alvoCam=new THREE.Vector3(),alvoOlhar=new THREE.Vector3();
 function enquadrar(k){
   const d=Math.hypot(eu.x,eu.z), voa=voando||replay;
   if(vista===1){alvoCam.set(eu.x-eu.fx*1.25,2.05,eu.z-eu.fz*1.25);alvoOlhar.set(0,d<2.5?2.4:1.75,0);}
-  else{const atras=camera.aspect<1?4.6:3.8;alvoCam.set(eu.x-eu.fx*atras,3.1,eu.z-eu.fz*atras);alvoOlhar.set(eu.x*.25,d<2.5?2.3:1.9,eu.z*.25);}
+  else{const atras=camera.aspect<1?4:3.2;alvoCam.set(eu.x-eu.fx*atras+-eu.fz*.45,2.75,eu.z-eu.fz*atras+eu.fx*.45);alvoOlhar.set(eu.x*.25,d<2.5?2.3:1.9,eu.z*.25);}
   if(voa){alvoOlhar.x+=(bola.position.x-alvoOlhar.x)*.3;alvoOlhar.y+=(bola.position.y-alvoOlhar.y)*.25;}
   camera.position.lerp(alvoCam,k);olhar.lerp(alvoOlhar,k);
   if(tremor>0){camera.position.x+=alea(-1,1)*tremor*.02;camera.position.y+=alea(-1,1)*tremor*.02;}
