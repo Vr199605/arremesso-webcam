@@ -17,6 +17,6 @@ Não há treino: a força se ajusta a cada arremesso.
 - Guia de posicionamento e avisos de distância e iluminação
 - Recordes salvos no navegador e replay em câmera lenta
 
-- Sem câmera: deslize para cima (dedo ou mouse) ou segure e solte a barra de espaço.
+- Sem câmera: segure (dedo, mouse ou Espaço) e solte na faixa verde. Em Ajustes dá para trocar para deslizar.
 - WASD/setas andam, Shift corre, Q quica, V troca entre 1ª e 3ª pessoa
 - Tecla **I**: mostra ângulos e velocidades detectados.

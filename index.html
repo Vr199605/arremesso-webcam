@@ -38,14 +38,7 @@ button.sec{background:#334155;color:#fff}
 #rever{position:fixed;right:12px;bottom:64px;display:none;margin:0}
 .opc{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
 .opc select{background:#334155;color:#fff}
-@media(max-width:600px){
-body:has(#joy[style*="block"]) #status{display:none}
-#bolinhas{gap:3px}#bolinhas i{width:9px}
-#opcoes{font-size:11px;padding:8px}#opcoes select{padding:4px 6px}#opcoes input{width:80px}
-#status{top:104px;bottom:auto;right:12px;font-size:12px}
-#rever{bottom:auto;top:150px}
-#tiro{width:max-content}
-}
+
 .cx{background:linear-gradient(160deg,#111a33e6,#090c18cc);border:1px solid #ffffff24;box-shadow:0 8px 24px #0007}
 #placar{font-weight:700;letter-spacing:.06em;border-left:4px solid #ff7a2f}
 #placar b{font-style:italic;font-variant-numeric:tabular-nums}
@@ -56,41 +49,60 @@ body:has(#joy[style*="block"]) #status{display:none}
 #forca i{background:linear-gradient(90deg,#38bdf8,#a3e635,#fb923c)}
 button{box-shadow:0 4px 14px #0006}
 #voltar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;margin:0;padding:8px 14px;z-index:2}
-@media(max-width:600px){#voltar{top:150px;left:12px;transform:none}}
+
 #acoes{position:fixed;right:12px;top:45%;display:none;flex-direction:column;gap:8px;z-index:2}
 #acoes button{margin:0;padding:10px 12px}#bQuicar.on{background:#f97316}
 #joy{position:fixed;left:22px;bottom:30px;width:128px;height:128px;border-radius:50%;background:#ffffff1f;border:2px solid #ffffff55;display:none;touch-action:none;z-index:3}
 #joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#ffffffcc}
+/* layout da partida */
+#opcoes{margin:10px 0;color:#cbd5e1}#opcoes summary{cursor:pointer;padding:6px}#opcoes label{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}#opcoes select{padding:6px 8px}
+#voltar{left:auto;right:12px;top:12px;transform:none;width:46px;height:46px;padding:0;font-size:20px}
+#rever{top:68px;bottom:auto;right:12px;padding:8px 12px;font-size:13px}
+#status{top:14px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);text-align:center;font-size:13px;padding:8px 12px;white-space:nowrap;display:none}
+#acoes{top:auto;right:16px;bottom:30px;gap:12px}
+#acoes button{width:62px;height:62px;border-radius:50%;padding:0;font-size:22px;line-height:1.1}
+#acoes small{display:block;font-size:10px}
+#forca{bottom:185px;width:min(260px,70vw);height:18px;border-radius:9px;background:#000a;overflow:visible}
+#forca em{position:absolute;left:40%;width:20%;top:0;bottom:0;background:#22c55e99;border-radius:3px}
+#forca i{position:relative;background:none;border-right:5px solid #fff;border-radius:0;box-shadow:none}
+#tiro{bottom:185px;width:max-content;max-width:90vw}
+#tuto{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);width:min(300px,80vw);background:#0b1020e6;border:1px solid #ffffff33;border-radius:16px;padding:16px;text-align:center;pointer-events:none;display:none;z-index:4}
+#tuto b{display:block;font-size:56px;line-height:1.3}
+#tuto.subir b{animation:subir 1.3s ease-in infinite}#tuto.segurar b{animation:segurar 1.3s ease-in-out infinite}
+@keyframes subir{0%{transform:translateY(24px);opacity:.2}30%{opacity:1}75%,100%{transform:translateY(-28px);opacity:0}}
+@keyframes segurar{0%,100%{transform:scale(1)}45%,65%{transform:scale(.72)}}
+@media(max-width:600px){#status{top:112px}#placar b{font-size:26px}#bolinhas{gap:3px}#bolinhas i{width:9px}#cam{width:34vw;bottom:175px}#aviso{bottom:calc(34vw*.75 + 182px)}}
 </style>
 </head>
 <body>
 <canvas id="jogo"></canvas>
 <div class="cx" id="placar"><span id="quem">PLACAR</span><br><b id="pts">0</b> <span id="sub"></span><div id="bolinhas"></div></div>
-<div class="cx" id="opcoes">
-  <label>Braço <select id="mao"><option value="a">Automático</option><option value="d">Destro</option><option value="e">Canhoto</option></select></label>
-  <label>Ajuda na mira <input id="ajuda" type="range" min="0" max="90" value="65"></label>
-</div>
+
 <canvas id="cam" width="640" height="480"></canvas>
 <div class="cx" id="status">Aguardando</div>
 <div id="msg"></div>
-<div id="acoes"><button id="bVista" class="sec">👁 Câmera</button><button id="bQuicar" class="sec">🏀 Quicar</button></div>
+<div id="acoes"><button id="bVista" class="sec" title="Trocar câmera (V)">👁<small>Câmera</small></button><button id="bQuicar" class="sec" title="Quicar (Q)">🏀<small>Quicar</small></button></div>
 <div id="joy"><i></i></div>
-<button id="voltar" class="sec" title="Voltar ao menu (Esc)">☰ Menu</button>
+<button id="voltar" class="sec" title="Voltar ao menu (Esc)">☰</button>
+<div id="tuto"><b></b><span></span></div>
 <div id="aviso"></div>
 <button id="rever" class="sec">⏪ Rever última cesta</button>
 <div class="cx" id="debug"></div>
-<div id="forca"><i></i><u></u></div>
+<div id="forca"><em></em><i></i></div>
 <button id="tiro">Segure e solte para arremessar</button>
 <div id="inicio"><div>
   <h1>🏀 Arremesso no Terraço</h1>
-  <p>Fique a uns 2 metros da câmera, de frente, com boa luz, aparecendo da cintura até acima da cabeça com o braço levantado.</p>
-  <p>Na webcam, levante a mão rápido acima do ombro e abaixe para pegar outra bola. No toque, deslize para cima e use o controle redondo para andar (até o fim = correr). No computador: WASD ou setas, Shift corre, Q quica, V troca a câmera. Na webcam: dê passos para os lados ou chegue mais perto para avançar.</p>
-  <p>Com a webcam não tem treino: apareceu na câmera, já pode arremessar.</p>
+  <p>Acerte o máximo de cestas. Na webcam, fique a uns 2 metros, com boa luz.</p>
   <div class="opc">
     <select id="modo"><option value="livre">Quadra livre (2 e 3 pontos)</option><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
     <select id="vista"><option value="3">3ª pessoa</option><option value="1">1ª pessoa</option></select>
     <select id="jogadores"><option value="1">1 jogador</option><option value="2">Disputa a dois</option></select>
   </div>
+  <details id="opcoes"><summary>⚙️ Ajustes</summary><div class="opc">
+    <label>Braço (webcam) <select id="mao"><option value="a">Automático</option><option value="d">Destro</option><option value="e">Canhoto</option></select></label>
+    <label>Arremesso no toque <select id="toque"><option value="medidor">Segurar e soltar</option><option value="deslizar">Deslizar para cima</option></select></label>
+    <label>Ajuda na mira <input id="ajuda" type="range" min="0" max="90" value="65"></label>
+  </div></details>
   <button id="bCam">Jogar com a webcam</button>
   <button id="bTec" class="sec">Jogar com o dedo ou mouse</button>
   <p id="erro" style="color:#fda4af"></p>
@@ -395,6 +407,18 @@ const vel=new THREE.Vector3();
 let calib={n:0,forca:5,lateral:0};
 
 function avisar(t,ms=1800){const m=$('msg');m.textContent=t;m.style.animation='none';void m.offsetWidth;m.style.animation='';clearTimeout(msgTimer);if(ms)msgTimer=setTimeout(()=>$('msg').textContent='',ms);}
+let fimTuto;
+function esconderTuto(){clearTimeout(fimTuto);$('tuto').style.display='none';}
+function mostrarTuto(){
+  const tipo=modo==='camera'?'camera':$('toque').value;
+  try{if(localStorage.getItem('arremesso-tuto-'+tipo))return;localStorage.setItem('arremesso-tuto-'+tipo,'1');}catch{}
+  const pc=matchMedia('(pointer:fine)').matches;
+  const [icone,classe,texto]={camera:['✋','subir','Levante a mão rápido, acima do ombro. Abaixe para pegar outra bola.'],
+    medidor:['👆','segurar',pc?'Segure o mouse ou Espaço e solte na faixa verde. WASD anda.':'Segure a tela e solte na faixa verde. Use o controle redondo para andar.'],
+    deslizar:['👆','subir','Deslize para cima para arremessar. A velocidade é a força.']}[tipo];
+  const t=$('tuto');t.className=classe;t.querySelector('b').textContent=icone;t.querySelector('span').textContent=texto;t.style.display='block';
+  clearTimeout(fimTuto);fimTuto=setTimeout(esconderTuto,10000);
+}
 function atualizarPlacar(){
   $('quem').textContent=nJog>1?`JOGADOR ${jogador+1}`:'PLACAR';$('pts').textContent=pontos;
   let t='pts';
@@ -418,7 +442,7 @@ function prepararTurno(){
 }
 function iniciarRodada(){
   etapa='jogo';if(regra.tempo)limite=performance.now()+regra.tempo*1000;
-  botao('');
+  botao('');mostrarTuto();
   avisar(`${nJog>1?`Jogador ${jogador+1}: `:''}${regra.nome}. Valendo!`);atualizarPlacar();
 }
 function fimDoTurno(){
@@ -436,7 +460,7 @@ function fimDoTurno(){
 }
 
 let fimForca;
-function mostrarForca(f){if(!modo)return;$('forca').style.display='block';$('forca').firstElementChild.style.width=clamp(50+(f-1)*90,3,100)+'%';
+function mostrarForca(f){if(!modo)return;$('forca').style.display='block';$('forca').lastElementChild.style.width=clamp(50+(f-1)*71,3,100)+'%';
   clearTimeout(fimForca);fimForca=setTimeout(()=>{if(carregando===null)$('forca').style.display='none';},2200);}
 
 /* diz o que corrigir, olhando onde a bola cruzaria a altura do aro */
@@ -456,6 +480,7 @@ function analisar(origem){
 /* forca: 1 = ideal; desvio em radianos */
 function arremessar(forca,desvio){
   if(voando||replay||etapa!=='jogo')return;
+  esconderTuto();
   const a=+$('ajuda').value/100;
   olharAro();bola.position.copy(posBola(.14,clamp(bola.position.y,1.85,2.6)));
   const origem=bola.position, distancia=Math.hypot(origem.x,origem.z), perto=distancia<1.9;
@@ -520,21 +545,37 @@ function fisica(dt){
 }
 
 /* ---------- modo sem câmera ---------- */
-let carregando=null;
-function comecarCarga(){if(etapa==='troca'){prepararTurno();return;}if(modo==='teclado'&&etapa==='jogo'&&!voando&&!replay&&carregando===null)carregando=performance.now();clearTimeout(fimForca);$('forca').style.display='block';}
+let carregando=null,cargaId=null,cargaX=0;
+function comecarCarga(e){
+  if(etapa==='troca'){prepararTurno();return;}
+  if(modo==='teclado'&&etapa==='jogo'&&!voando&&!replay&&carregando===null){carregando=performance.now();cargaId=e?.pointerId??null;cargaX=e?.clientX??0;clearTimeout(fimForca);$('forca').style.display='block';}
+}
 const cargaAtual=()=>.4+1.2*(1-Math.abs(((performance.now()-carregando)/900)%2-1));
-function soltarCarga(){if(carregando===null)return;const f=cargaAtual();carregando=null;arremessar(1+(f-1)*1.3,(Math.random()-.5)*.05);}
+/* na faixa verde o lance sai perfeito; fora dela, quanto mais longe, pior */
+function soltarCarga(e){
+  if(carregando===null||(e&&e.pointerId!==undefined&&e.pointerId!==cargaId))return;
+  const m=(cargaAtual()-.4)/1.2, dif=m-.5, verde=Math.abs(dif)<=.1;carregando=null;
+  const forca=verde?1:1+Math.sign(dif)*(.14+(Math.abs(dif)-.1)*1.6);
+  const arrasto=e?.clientX!==undefined?clamp((e.clientX-cargaX)/innerWidth*.35,-.14,.14):0;
+  arremessar(forca,Math.abs(arrasto)>.015?arrasto:verde?0:(Math.random()-.5)*.05);
+  $('forca').lastElementChild.style.width=m*100+'%';
+  if(verde)avisar('PERFEITO!',700);
+}
+function cancelarCarga(){if(carregando!==null){carregando=null;$('forca').style.display='none';}}
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)comecarCarga();}
   if(e.key.toLowerCase()==='i')$('debug').style.display=$('debug').style.display==='block'?'none':'block';});
 addEventListener('keyup',e=>{if(e.code==='Space')soltarCarga();});
 $('tiro').addEventListener('pointerdown',comecarCarga);
 addEventListener('pointerup',soltarCarga);
+addEventListener('pointercancel',e=>{if(e.pointerId===cargaId)cancelarCarga();});
 
 // deslizar para cima: a velocidade vira força e a inclinação vira direção
 let gesto=null;const dedo3d=new THREE.Vector3();
 const podeArremessar=()=>modo&&etapa==='jogo'&&!voando&&!replay;
 $('jogo').addEventListener('pointerdown',e=>{
   audio?.resume();if(!podeArremessar()||gesto)return;
+  esconderTuto();
+  if(modo==='teclado'&&$('toque').value==='medidor'){comecarCarga(e);return;}
   try{$('jogo').setPointerCapture(e.pointerId);}catch{}
   gesto={id:e.pointerId,x0:e.clientX,y0:e.clientY,pts:[[e.timeStamp,e.clientX,e.clientY]]};dedo3d.set(0,1.6,0);
 });
@@ -726,7 +767,7 @@ function soltar(){
 }
 
 /* ---------- início e laço ---------- */
-function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';vista=+$('vista').value;$('acoes').style.display='flex';$('joy').style.display=m==='teclado'?'block':'none';document.activeElement?.blur();$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
+function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';vista=+$('vista').value;$('acoes').style.display='flex';$('status').style.display=m==='camera'?'block':'none';$('joy').style.display=m==='teclado'?'block':'none';document.activeElement?.blur();$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
   $('status').textContent=m==='teclado'?'👆 Deslize para cima para arremessar':'Iniciando';$('forca').style.display='none';audio.resume();novoJogo();manterTela();}
 $('bTec').onclick=()=>abrir('teclado');
 $('bCam').onclick=async()=>{
@@ -739,7 +780,7 @@ $('denovo').onclick=novoJogo;
 $('rever').onclick=$('replayFim').onclick=rever;
 function voltarMenu(){
   if(etapa==='menu')return;
-  gesto=null;bandeja=null;soltarTudo();corpo.x=corpo.z=0;$('acoes').style.display=$('joy').style.display='none';
+  gesto=null;bandeja=null;esconderTuto();$('status').style.display='none';soltarTudo();corpo.x=corpo.z=0;$('acoes').style.display=$('joy').style.display='none';
   etapa='menu';modo=null;voando=false;replay=null;carregando=null;clearTimeout(fimForca);avisar('',1);botao('');alerta('');bolaNaMao();
   for(const id of ['fim','cam','forca','rever','voltar'])$(id).style.display='none';
   video?.srcObject?.getTracks().forEach(t=>t.stop());video=null; // desliga a câmera no menu
@@ -768,7 +809,7 @@ renderer.setAnimationLoop(()=>{
     else if(etapa!=='menu')segurar(dt);
   }
   if(regra.tempo&&etapa==='jogo'){const s=Math.ceil((limite-agora)/1000);if(s!==segundo){segundo=s;atualizarPlacar();}if(agora>=limite&&!voando&&!replay){carregando=null;fimDoTurno();}}
-  if(carregando!==null)$('forca').firstElementChild.style.width=((cargaAtual()-.4)/1.2*100)+'%';
+  if(carregando!==null)$('forca').lastElementChild.style.width=((cargaAtual()-.4)/1.2*100)+'%';
   tempoRede=Math.max(0,tempoRede-dt);
   const s=Math.sin(tempoRede*30)*tempoRede;rede.scale.set(1-s*.3,1+s*.6,1-s*.3);
   mover(dt);animarJogador(dt);
