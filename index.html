@@ -49,7 +49,7 @@ button.sec{background:#334155;color:#fff}
 <canvas id="jogo"></canvas>
 <div class="cx" id="placar"><span id="quem">PLACAR</span><br><b id="pts">0</b> <span id="sub"></span><div id="bolinhas"></div></div>
 <div class="cx" id="opcoes">
-  <label>Braço <select id="mao"><option value="d">Destro</option><option value="e">Canhoto</option></select></label>
+  <label>Braço <select id="mao"><option value="a">Automático</option><option value="d">Destro</option><option value="e">Canhoto</option></select></label>
   <label>Ajuda na mira <input id="ajuda" type="range" min="0" max="90" value="55"></label>
 </div>
 <canvas id="cam" width="640" height="480"></canvas>
@@ -63,8 +63,8 @@ button.sec{background:#334155;color:#fff}
 <div id="inicio"><div>
   <h1>🏀 Arremesso no Terraço</h1>
   <p>Fique a uns 2 metros da câmera, de frente, com boa luz, aparecendo da cintura até acima da cabeça com o braço levantado.</p>
-  <p>Leve a mão à altura do ombro com o cotovelo dobrado, estique o braço para cima e quebre o pulso.</p>
-  <p>Com a webcam, cada jogador faz 3 arremessos de treino para calibrar a força.</p>
+  <p>Para arremessar, levante a mão rápido, acima do ombro. Abaixe para pegar a próxima bola.</p>
+  <p>Com a webcam não tem treino: apareceu na câmera, já pode arremessar.</p>
   <div class="opc">
     <select id="modo"><option value="classico">Clássico (5 arremessos)</option><option value="tres">Bola de 3</option><option value="relogio">Contra o relógio (60 s)</option><option value="sequencia">Sequência (vale dobro)</option></select>
     <select id="jogadores"><option value="1">1 jogador</option><option value="2">Disputa a dois</option></select>
@@ -145,17 +145,16 @@ function som(freq,dur,tipo='sine',vol=.2,atraso=0){if(!audio)return;const t=audi
 /* ---------- jogo ---------- */
 const MODOS={classico:{nome:'Clássico',tiros:5,z:4.2,vale:1},tres:{nome:'Bola de 3',tiros:5,z:6.75,vale:3},
   relogio:{nome:'Contra o relógio',tiros:Infinity,tempo:60,z:4.2,vale:1},sequencia:{nome:'Sequência',tiros:10,z:4.2,vale:1,dobra:true}};
-let modo=null,regra=MODOS.classico,etapa='menu',treino=0,jogador=0,nJog=1,placares=[],tentativas=[],pontos=0,seguidas=0,limite=0;
+let modo=null,regra=MODOS.classico,etapa='menu',jogador=0,nJog=1,placares=[],tentativas=[],pontos=0,seguidas=0,limite=0;
 let voando=false,tempoVoo=0,pontuou=false,tempoRede=0,msgTimer,retorno='',gravando=[],ultimaCesta=null,replay=null;
 const vel=new THREE.Vector3();
-let calib={amostras:[],forca:450,lateral:0,elev:65};
+let calib={n:0,forca:2.2,lateral:0,elev:45};
 
 function avisar(t,ms=1800){$('msg').textContent=t;clearTimeout(msgTimer);if(ms)msgTimer=setTimeout(()=>$('msg').textContent='',ms);}
 function atualizarPlacar(){
   $('quem').textContent=nJog>1?`JOGADOR ${jogador+1}`:'PLACAR';$('pts').textContent=pontos;
   let t='pts';
-  if(etapa==='treino')t='· treino';
-  else if(regra.tempo&&etapa==='jogo')t=`pts · ${Math.max(0,Math.ceil((limite-performance.now())/1000))} s`;
+  if(regra.tempo&&etapa==='jogo')t=`pts · ${Math.max(0,Math.ceil((limite-performance.now())/1000))} s`;
   else if(regra.dobra&&seguidas>0)t=`pts · ${seguidas} seguidas`;
   if(nJog>1&&jogador===1)t+=` (J1: ${placares[0]})`;
   $('sub').textContent=t;
@@ -169,8 +168,8 @@ function novoJogo(){placares=[];jogador=0;ultimaCesta=null;$('rever').style.disp
 function prepararTurno(){
   regra=MODOS[$('modo').value];nJog=+$('jogadores').value;SAIDA.z=regra.z;redimensionar();
   $('fim').style.display='none';tentativas=[];pontos=0;seguidas=0;bolaNaMao();
-  calib={amostras:[],forca:450,lateral:0,elev:65};braco.fase='esperando';
-  if(modo==='camera'){etapa='treino';treino=3;botao('');avisar(`${nJog>1?`Jogador ${jogador+1}, t`:'T'}reino: faça 3 arremessos`,3500);atualizarPlacar();}
+  calib={n:0,forca:2.2,lateral:0,elev:45};braco.fase='esperando';braco.lado=null;
+  if(modo==='camera'){etapa='aguardando';botao('');avisar(`${nJog>1?`Jogador ${jogador+1}: a`:'A'}pareça na câmera`,0);atualizarPlacar();}
   else iniciarRodada();
 }
 function iniciarRodada(){
@@ -208,7 +207,7 @@ function analisar(origem){
 
 /* forca: 1 = ideal; desvio em radianos; arcoGraus = ângulo de saída */
 function arremessar(forca,desvio,arcoGraus){
-  if(voando||replay||(etapa!=='jogo'&&etapa!=='treino'))return;
+  if(voando||replay||etapa!=='jogo')return;
   const a=+$('ajuda').value/100;
   const f=1+(forca-1)*.22*(1-a*.8), y=desvio*(1-a), t=arcoGraus*Math.PI/180;
   const origem=bola.position;
@@ -221,7 +220,6 @@ function arremessar(forca,desvio,arcoGraus){
 
 function terminarTentativa(){
   if(!pontuou)avisar(retorno,1500);
-  if(etapa==='treino'){bolaNaMao();if(--treino>0){if(pontuou)avisar(`Treino: faltam ${treino}`);}else iniciarRodada();return;}
   tentativas.push(pontuou);
   if(pontuou){seguidas++;pontos+=regra.vale*(regra.dobra&&seguidas>1?2:1);ultimaCesta=gravando;if(!regra.tempo)$('rever').style.display='block';}
   else seguidas=0;
@@ -284,7 +282,7 @@ let pose,video,tVideo=-1,tAnt=0,custo=30,proximo=0,tLuz=0,escuro=false;
 const luz=document.createElement('canvas');luz.width=32;luz.height=24;
 const gLuz=luz.getContext('2d',{willReadFrequently:true});
 const mao3d=new THREE.Vector3(0.12,2.1,4.2);
-const braco={fase:'esperando',desde:0,angulo:0,vel:0,pico:0,punho:0,punhoIni:0,elev:0,lateral:0};
+const braco={altura:null,quando:0,lado:null,fase:'esperando',desde:0,angulo:0,vel:0,pico:0,punho:0,punhoIni:0,elev:0,lateral:0};
 
 async function iniciarCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador não libera a câmera aqui. Abra por https ou salve o arquivo e abra no Chrome do computador.');
@@ -311,7 +309,7 @@ function alerta(t){$('aviso').textContent=t;$('aviso').style.display=t?'block':'
 function rastrear(agora){
   // intervalo se adapta ao aparelho; com a bola no ar quase não rastreia
   if(agora<proximo||video.currentTime===tVideo)return;tVideo=video.currentTime;
-  if(agora-tAnt>300){braco.angulo=0;for(const k in filtros)delete filtros[k];}
+  if(agora-tAnt>300){braco.angulo=0;braco.altura=null;for(const k in filtros)delete filtros[k];}
   const dt=clamp((agora-tAnt)/1000,.015,.2);tAnt=agora;
   const antes=performance.now();
   const rp=pose.detectForVideo(video,agora);
@@ -320,10 +318,16 @@ function rastrear(agora){
   const c=$('cam'),g=c.getContext('2d'),W=c.width,H=c.height;
   g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(video,0,0,W,H);
   const lm=rp.landmarks?.[0], mundo=rp.worldLandmarks?.[0];
-  const dir=$('mao').value==='d';
-  const [iO,iC,iP,iD]=dir?[12,14,16,20]:[11,13,15,19];
-  const dentro=i=>(lm[i].visibility??1)>.5&&lm[i].x>0&&lm[i].x<1&&lm[i].y>0&&lm[i].y<1;
-  const visivel=lm&&[iO,iC,iP].every(dentro);
+  // no automático, usa o braço com a mão mais alta (só troca entre um arremesso e outro)
+  let lado=$('mao').value;
+  if(lado==='a'){
+    if(lm&&(!braco.lado||braco.fase==='esperando')){const sobe=(o,p)=>(lm[p].visibility??1)>.3?lm[o].y-lm[p].y:-9;
+      const d=sobe(12,16),e=sobe(11,15);if(!braco.lado||Math.abs(d-e)>.12){const novo=d>=e?'d':'e';if(novo!==braco.lado){braco.lado=novo;braco.angulo=0;braco.altura=null;}}}
+    lado=braco.lado||'d';
+  }
+  const [iO,iC,iP,iD]=lado==='d'?[12,14,16,20]:[11,13,15,19];
+  const dentro=i=>(lm[i].visibility??1)>.3&&lm[i].x>-.05&&lm[i].x<1.05&&lm[i].y>-.15&&lm[i].y<1.05;
+  const visivel=lm&&[iO,iP].every(dentro);
   if(lm){
     g.strokeStyle='#2dd4bf';g.fillStyle='#2dd4bf';g.lineWidth=4;
     for(const [a,b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[15,19],[16,20]]){g.beginPath();g.moveTo(lm[a].x*W,lm[a].y*H);g.lineTo(lm[b].x*W,lm[b].y*H);g.stroke();}
@@ -333,7 +337,8 @@ function rastrear(agora){
   if(agora-tLuz>1000){tLuz=agora;gLuz.drawImage(video,0,0,32,24);const p=gLuz.getImageData(0,0,32,24).data;let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];escuro=s/(32*24*3)<55;}
   const ombros=lm?Math.abs(lm[11].x-lm[12].x):0;
   alerta(escuro?'Escuro demais: acenda uma luz':!lm?'Apareça na câmera':ombros>.42?'Muito perto: afaste-se':ombros<.11?'Muito longe: aproxime-se':'');
-  if(!visivel){$('status').textContent='⚠️ Mostre o ombro, o cotovelo e a mão';if(braco.fase!=='abaixe o braço')braco.fase='esperando';braco.angulo=0;return;}
+  if(etapa==='aguardando'&&lm&&dentro(11)&&dentro(12))iniciarRodada();
+  if(!visivel){$('status').textContent='⚠️ Mostre o ombro e a mão';if(braco.fase!=='abaixe o braço')braco.fase='esperando';braco.angulo=0;braco.altura=null;mao3d.copy(SAIDA);return;}
 
   const o=suave('o'+iO,mundo[iO],dt),co=suave('c'+iC,mundo[iC],dt),pu=suave('p'+iP,mundo[iP],dt),de=suave('d'+iD,mundo[iD],dt);
   const ang=sub(o,co).angleTo(sub(pu,co))*180/Math.PI;
@@ -343,45 +348,42 @@ function rastrear(agora){
   braco.elev=Math.atan2(o.y-pu.y,Math.hypot(pu.x-o.x,pu.z-o.z))*180/Math.PI;
   braco.lateral=pu.x-o.x;
   // a bola acompanha a mão antes da soltura
-  if(!voando&&!replay&&(braco.fase==='preparado'||braco.fase==='subindo')){
+  if(!voando&&!replay&&braco.fase!=='abaixe o braço'){
     mao3d.set(clamp(-(braco.lateral-calib.lateral)*1.1,-.55,.55),clamp(1.85+(o.y-pu.y)*1.3,1.3,2.6),SAIDA.z);
   }else mao3d.copy(SAIDA);
   maquina(agora,pu.y-o.y);
   $('status').textContent=`● Rastreando · ${braco.fase}`;
-  $('debug').textContent=`cotovelo ${ang.toFixed(0)}°\nvelocidade ${braco.vel.toFixed(0)}°/s\npico ${braco.pico.toFixed(0)}\npulso ${braco.punho.toFixed(0)}°\nelevação ${braco.elev.toFixed(0)}°\nlateral ${braco.lateral.toFixed(2)} m\nref. força ${calib.forca.toFixed(0)}\nrastreio ${custo.toFixed(0)} ms`;
+  $('debug').textContent=`cotovelo ${ang.toFixed(0)}°\npico de subida ${braco.pico.toFixed(2)} m/s\nbraço ${lado}\nelevação ${braco.elev.toFixed(0)}°\nlateral ${braco.lateral.toFixed(2)} m\nref. força ${calib.forca.toFixed(2)}\nrastreio ${custo.toFixed(0)} ms`;
 }
 
+/* arremesso = a mão sobe rápido e passa do ombro */
 function maquina(agora,alturaMao){
-  const b=braco;
-  if(b.fase==='abaixe o braço'){if(alturaMao>.15&&!voando)b.fase='esperando';return;}
-  if(voando||replay||(etapa!=='jogo'&&etapa!=='treino'))return;
-  const preparado=alturaMao<.15&&b.angulo<115;
-  if(b.fase==='esperando'){if(preparado){b.fase='preparado';b.desde=agora;}}
-  else if(b.fase==='preparado'){
-    if(alturaMao>.3)b.fase='esperando';
-    else if(b.vel>90&&agora-b.desde>150){b.fase='subindo';b.desde=agora;b.pico=b.vel;b.punhoIni=b.punho;}
-  }else if(b.fase==='subindo'){
-    b.pico=Math.max(b.pico,b.vel);
-    const esticou=b.angulo>145||(b.angulo>128&&b.vel<b.pico*.4);
-    const quebrou=b.angulo>125&&b.punho-b.punhoIni>30;
-    if((esticou||quebrou)&&b.pico>140&&alturaMao<0)soltar(quebrou);
-    else if(agora-b.desde>900||b.vel<-150)b.fase='esperando';
+  const b=braco,dt=(agora-b.quando)/1000;
+  const subida=b.altura===null||dt<=0?0:(b.altura-alturaMao)/dt; // m/s, positivo subindo
+  b.altura=alturaMao;b.quando=agora;
+  if(b.fase==='abaixe o braço'){if(alturaMao>-.08&&!voando)b.fase='esperando';return;}
+  if(voando||replay||etapa!=='jogo')return;
+  if(b.fase==='esperando'){
+    if(subida>.7){b.fase='subindo';b.desde=agora;b.pico=subida;}
+  }else{
+    b.pico=Math.max(b.pico,subida);
+    if(alturaMao<-.12&&(subida<b.pico*.6||b.angulo>145||alturaMao<-.42))soltar();
+    else if(agora-b.desde>1200||subida<-.8)b.fase='esperando';
   }
 }
 
-function soltar(quebrou){
+function soltar(){
   const b=braco;b.fase='abaixe o braço';
-  if(etapa==='treino'){
-    calib.amostras.push({f:b.pico,l:b.lateral,e:b.elev});
-    const med=k=>calib.amostras.map(a=>a[k]).sort((x,y)=>x-y)[Math.floor(calib.amostras.length/2)];
-    calib.forca=med('f');calib.lateral=med('l');calib.elev=med('e');
-    arremessar(1,0,52);return;
-  }
-  const forca=clamp(b.pico/calib.forca,.5,1.6);
+  // a referência se ajusta ao jogador a cada arremesso, sem treino
+  const mistura=(k,v)=>calib[k]=calib.n?calib[k]*.7+v*.3:v;
+  if(!calib.n){mistura('forca',clamp(b.pico,1.4,4));mistura('lateral',b.lateral);mistura('elev',b.elev);}
+  const forca=clamp(b.pico/calib.forca,.6,1.5);
   // x da imagem é invertido em relação à direita do jogador
-  const desvio=clamp(-(b.lateral-calib.lateral)*.35,-.14,.14);
-  const arcoG=clamp(52+(b.elev-calib.elev)*.25,45,60);
-  arremessar(quebrou?1+(forca-1)*.7:forca,quebrou?desvio*.7:desvio,arcoG);
+  const desvio=clamp(-(b.lateral-calib.lateral)*.3,-.12,.12);
+  const arcoG=clamp(52+(b.elev-calib.elev)*.15,46,58);
+  if(calib.n){mistura('forca',clamp(b.pico,1.4,4));mistura('lateral',b.lateral);mistura('elev',b.elev);}
+  calib.n++;
+  arremessar(forca,desvio,arcoG);
 }
 
 /* ---------- início e laço ---------- */

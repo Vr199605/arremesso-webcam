@@ -5,9 +5,9 @@ Jogo de basquete 3D controlado pela webcam, em um único arquivo HTML (Three.js 
 ## Como jogar
 1. Abra o jogo no Chrome de um computador (com internet) e permita a câmera.
 2. Fique a cerca de 2 m, com o braço inteiro aparecendo.
-3. Mão na altura do ombro, cotovelo dobrado; estique o braço e quebre o pulso.
+3. Levante a mão rápido, acima do ombro. Abaixe para pegar a próxima bola.
 
-Os 3 primeiros arremessos são de treino e calibram a força.
+Não há treino: a força se ajusta a cada arremesso.
 
 ## Recursos
 - Modos: clássico, bola de 3, contra o relógio e sequência (cestas seguidas valem dobro)
