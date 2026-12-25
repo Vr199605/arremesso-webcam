@@ -16,5 +16,5 @@ Não há treino: a força se ajusta a cada arremesso.
 - Guia de posicionamento e avisos de distância e iluminação
 - Recordes salvos no navegador e replay em câmera lenta
 
-- Sem câmera: segure e solte a barra de espaço.
+- Sem câmera: deslize para cima (dedo ou mouse) ou segure e solte a barra de espaço.
 - Tecla **D**: mostra ângulos e velocidades detectados.
