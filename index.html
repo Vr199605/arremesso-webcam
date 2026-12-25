@@ -52,6 +52,8 @@ button.sec{background:#334155;color:#fff}
 #forca{border:1px solid #fff6}
 #forca i{background:linear-gradient(90deg,#38bdf8,#a3e635,#fb923c)}
 button{box-shadow:0 4px 14px #0006}
+#voltar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;margin:0;padding:8px 14px;z-index:2}
+@media(max-width:600px){#voltar{top:150px;left:12px;transform:none}}
 </style>
 </head>
 <body>
@@ -64,6 +66,7 @@ button{box-shadow:0 4px 14px #0006}
 <canvas id="cam" width="640" height="480"></canvas>
 <div class="cx" id="status">Aguardando</div>
 <div id="msg"></div>
+<button id="voltar" class="sec" title="Voltar ao menu (Esc)">☰ Menu</button>
 <div id="aviso"></div>
 <button id="rever" class="sec">⏪ Rever última cesta</button>
 <div class="cx" id="debug"></div>
@@ -365,6 +368,8 @@ async function iniciarCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador não libera a câmera aqui. Abra por https ou salve o arquivo e abra no Chrome do computador.');
   const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:480},height:{ideal:360},frameRate:{ideal:30},facingMode:'user'},audio:false});
   video=document.createElement('video');video.srcObject=stream;video.muted=true;video.playsInline=true;await video.play();
+  $('cam').width=video.videoWidth;$('cam').height=video.videoHeight;tVideo=-1;
+  if(pose)return;
   $('erro').textContent='Carregando o rastreamento...';
   const V=await import('vision');
   const arquivos=await V.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
@@ -464,18 +469,29 @@ function soltar(){
 }
 
 /* ---------- início e laço ---------- */
-function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';
+function abrir(m){modo=m;audio??=new (window.AudioContext||window.webkitAudioContext)();$('inicio').style.display='none';$('voltar').style.display='block';if(!history.state?.jogo)history.pushState({jogo:1},'');
   $('status').textContent=m==='teclado'?'Sem câmera: segure espaço ou o botão':'Iniciando';$('forca').style.display=m==='teclado'?'block':'none';novoJogo();}
 $('bTec').onclick=()=>abrir('teclado');
 $('bCam').onclick=async()=>{
   $('bCam').disabled=true;$('erro').textContent='Permita o uso da câmera...';
-  try{if(!pose)await iniciarCamera();$('erro').textContent='';$('bCam').disabled=false;$('cam').style.display='block';abrir('camera');}
+  try{if(!video||!pose)await iniciarCamera();$('erro').textContent='';$('bCam').disabled=false;$('cam').style.display='block';abrir('camera');}
   catch(e){console.error(e);video?.srcObject?.getTracks().forEach(t=>t.stop());video=null;$('bCam').disabled=false;
     $('erro').textContent=e.name==='NotAllowedError'?'A câmera foi bloqueada. Libere nas permissões do site e tente de novo.':e.name==='NotFoundError'?'Nenhuma câmera encontrada.':'Não deu para iniciar a câmera: '+e.message;}
 };
 $('denovo').onclick=novoJogo;
 $('rever').onclick=$('replayFim').onclick=rever;
-$('menu').onclick=()=>{etapa='menu';modo=null;botao('');alerta('');$('fim').style.display='none';$('cam').style.display=$('forca').style.display=$('rever').style.display='none';$('inicio').style.display='flex';};
+function voltarMenu(){
+  if(etapa==='menu')return;
+  etapa='menu';modo=null;voando=false;replay=null;carregando=null;clearTimeout(fimForca);avisar('',1);botao('');alerta('');bolaNaMao();
+  for(const id of ['fim','cam','forca','rever','voltar'])$(id).style.display='none';
+  video?.srcObject?.getTracks().forEach(t=>t.stop());video=null; // desliga a câmera no menu
+  $('status').textContent='Aguardando';$('inicio').style.display='flex';
+}
+// botão, Esc e o "voltar" do celular passam pelo histórico do navegador
+const sair=()=>history.state?.jogo?history.back():voltarMenu();
+$('menu').onclick=$('voltar').onclick=sair;
+addEventListener('popstate',voltarMenu);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&etapa!=='menu')sair();});
 
 bolaNaMao();
 let ultimo=performance.now(),acumulado=0,segundo=-1;
